@@ -16,478 +16,633 @@
   <!-- FullCalendar CSS -->
   <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
 
-  <!-- Chart.js Library (deferred: only needed once the "แดชบอร์ด" tab opens) -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+  <!-- Chart.js — ระบุเวอร์ชันและไฟล์เต็ม (กันคำเตือน source map 404 และกันเวอร์ชันใหม่เปลี่ยนพฤติกรรมเอง) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" defer></script>
   <!-- SweetAlert2 (ใช้ใน submitEvaluationForm / generateSchoolReport แต่ไฟล์เดิมไม่ได้โหลดไว้) -->
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.all.min.js" defer></script>
 
   <style>
+    /* =====================================================================
+       Design tokens — Glass Maroon (โทนประจำโรงเรียน + กระจกฝ้า สะท้อนแสง)
+       ===================================================================== */
     :root {
-      --primary-maroon: #611b22;
-      --primary-maroon-dark: #471117;
-      --sidebar-bg: #40181d;
-      --card-header-gray: #514b4c;
-      --bg-light: #f4f6f9;
-      --text-dark: #222222;
+      --primary-maroon: #7a1f2b;
+      --primary-maroon-dark: #4a0f18;
+      --maroon-500: #9b2c3b;
+      --rose-300: #f3a6b2;
+      --gold-300: #f6d58e;
+      --ink-900: #1d1013;
+      --ink-700: #3d2a2e;
+      --ink-500: #6b585c;
+      --text-dark: var(--ink-900);
+
+      --glass-bg: rgba(255, 255, 255, 0.80);
+      --glass-bg-strong: rgba(255, 255, 255, 0.84);
+      --glass-dark: rgba(38, 10, 16, 0.42);
+      --glass-blur: 22px;
+      --glass-edge: rgba(255, 255, 255, 0.75);
+
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+
+      --shadow-sm: 0 2px 3px -1px rgba(0,0,0,.10), 0 1px 0 0 rgba(25,28,33,.02), 0 0 0 1px rgba(25,28,33,.06);
+      --shadow-md: 0 0 0 1px rgba(0,0,0,.04), 0 1px 1px -.5px rgba(0,0,0,.06), 0 3px 3px -1.5px rgba(0,0,0,.06),
+                   0 6px 6px -3px rgba(0,0,0,.06), 0 12px 12px -6px rgba(0,0,0,.06), 0 24px 24px -12px rgba(0,0,0,.06);
+      --shadow-lg: 0 2.8px 2.2px rgba(0,0,0,.034), 0 6.7px 5.3px rgba(0,0,0,.048), 0 12.5px 10px rgba(0,0,0,.06),
+                   0 22.3px 17.9px rgba(0,0,0,.072), 0 41.8px 33.4px rgba(0,0,0,.086), 0 100px 80px rgba(0,0,0,.12);
+
+      --ease-out: cubic-bezier(.2, .8, .2, 1);
+      --ease-spring: cubic-bezier(.34, 1.36, .64, 1);
     }
+
+    * { -webkit-tap-highlight-color: transparent; }
 
     body {
       font-family: 'Prompt', sans-serif !important;
-      background-color: var(--bg-light);
       color: var(--text-dark);
-    }
-
-    /* Sidebar Area */
-    .sidebar {
-      background-color: var(--sidebar-bg);
       min-height: 100vh;
+      background:
+        radial-gradient(1200px 700px at 12% -10%, rgba(246, 213, 142, .22), transparent 60%),
+        radial-gradient(900px 600px at 100% 0%, rgba(243, 166, 178, .28), transparent 55%),
+        radial-gradient(1000px 800px at 50% 120%, rgba(155, 44, 59, .55), transparent 60%),
+        linear-gradient(160deg, #2a0a10 0%, #4a1320 45%, #2b0c14 100%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ฉากหลังแบบลูกแก้วลอย (เบลอ) ให้กระจกมีอะไรสะท้อน */
+    .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+    .ambient span {
+      position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform;
+      animation: drift 38s var(--ease-out) infinite alternate;
+    }
+    .ambient span:nth-child(1) { width: 520px; height: 520px; left: -120px; top: 20%; background: #b23a4c; }
+    .ambient span:nth-child(2) { width: 420px; height: 420px; right: -80px; top: -60px; background: #e6a35c; opacity: .35; animation-duration: 46s; }
+    .ambient span:nth-child(3) { width: 460px; height: 460px; right: 20%; bottom: -160px; background: #7d2a6a; opacity: .4; animation-duration: 52s; }
+    @keyframes drift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(60px, -40px, 0) scale(1.12); }
+    }
+
+    /* แถบโหลดด้านบน ขณะคุยกับเซิร์ฟเวอร์ */
+    #netBar {
+      position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 3000; pointer-events: none;
+      background: linear-gradient(90deg, transparent, var(--gold-300), var(--rose-300), transparent);
+      background-size: 50% 100%; background-repeat: no-repeat;
+      opacity: 0; transition: opacity .25s ease;
+      animation: netMove 1.1s linear infinite;
+    }
+    #netBar.on { opacity: 1; }
+    @keyframes netMove { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+
+    /* =========================== Glass primitives =========================== */
+    .glass {
+      position: relative;
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+      backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.9);
+    }
+    /* ขอบไล่เฉด (gradient border) — แสงตกกระทบมุมซ้ายบน */
+    .glass::before, .card-section::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+      background: linear-gradient(145deg, rgba(255,255,255,.95), rgba(243,166,178,.45) 40%, rgba(255,255,255,.15) 70%, rgba(246,213,142,.5));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+
+    /* =========================== Sidebar =========================== */
+    .sidebar {
+      background: var(--glass-dark);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      backdrop-filter: blur(26px) saturate(160%);
+      border-right: 1px solid rgba(255,255,255,.10);
+      box-shadow: inset -1px 0 0 rgba(255,255,255,.06);
       color: #fff;
+      min-height: 100vh;
     }
-
+    @media (min-width: 768px) {
+      .sidebar-inner { position: sticky; top: 16px; }
+    }
     .sidebar-brand {
-      padding: 15px 10px;
-      text-align: center;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-      margin-bottom: 15px;
+      padding: 18px 10px 16px; text-align: center; margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255,255,255,.12);
     }
-
-    .sidebar-brand i {
-      font-size: 2.8rem;
-      margin-bottom: 8px;
+    .sidebar-brand i { font-size: 2.6rem; margin-bottom: 8px; }
+    .school-logo {
+      width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto;
+      border-radius: 18px; padding: 6px;
+      background: linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,.06));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 24px rgba(0,0,0,.35);
+      animation: logoIn .8s var(--ease-spring) both;
     }
+    @keyframes logoIn { from { opacity: 0; transform: scale(.8) translateY(6px); } }
 
+    .sidebar .nav { flex-direction: column; gap: 6px; }
     .sidebar .nav-link {
-      font-family: 'Prompt', sans-serif;
-      font-size: 14px;
-      font-weight: 500;
-      color: #ffffff;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-bottom: 8px;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      border: none;
-      background: transparent;
-      width: 100%;
-      text-align: left;
+      position: relative; overflow: hidden;
+      font-family: 'Prompt', sans-serif; font-size: 14px; font-weight: 500; letter-spacing: .01em;
+      color: rgba(255,255,255,.86);
+      border-radius: 14px; padding: 12px 14px; min-height: 48px;
+      display: flex; align-items: center; gap: 12px;
+      border: 1px solid transparent; background: transparent; width: 100%; text-align: left;
+      transition: background-color .25s var(--ease-out), color .2s, transform .15s var(--ease-out), border-color .25s;
+    }
+    .sidebar .nav-link .nav-ico {
+      width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.15);
+      transition: background .25s;
+    }
+    .sidebar .nav-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .sidebar .nav-link:active { transform: scale(.98); }
+    .sidebar .nav-link.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(178, 58, 76, .95), rgba(122, 31, 43, .95));
+      border-color: rgba(255,255,255,.22);
+      box-shadow: 0 10px 24px -8px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.35);
+    }
+    .sidebar .nav-link.active .nav-ico { background: rgba(255,255,255,.2); }
+    /* แสงวิ่งผ่านปุ่มที่ active */
+    .sidebar .nav-link.active::after {
+      content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent);
+      transform: skewX(-18deg); animation: sheen 5.5s var(--ease-out) infinite;
+    }
+    @keyframes sheen { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+    .nav-num {
+      font-size: 11px; font-weight: 700; margin-left: auto; opacity: .7;
+      padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.1);
     }
 
-    .sidebar .nav-link:hover, .sidebar .nav-link.active {
-      background-color: var(--primary-maroon);
-      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
-    }
-
-    .sidebar .nav {
-      flex-direction: column;
-    }
-
-    /* Below the Bootstrap "md" breakpoint the sidebar stacks above the main
-       content column. Without this override, a 100vh-tall sidebar means
-       phone/tablet users must scroll a full screen before reaching any tab
-       content. The nav becomes a compact, horizontally-scrollable bar instead. */
     @media (max-width: 767.98px) {
-      .sidebar {
-        min-height: auto;
-      }
-      .sidebar-brand {
-        padding: 10px;
-        margin-bottom: 10px;
-      }
-      .sidebar .nav {
-        flex-direction: row;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        gap: 8px;
-        padding-bottom: 4px;
-      }
-      .sidebar .nav-link {
-        flex: 0 0 auto;
-        white-space: nowrap;
-        margin-bottom: 0;
-      }
+      .sidebar { min-height: auto; border-right: none; border-bottom: 1px solid rgba(255,255,255,.1); position: sticky; top: 0; z-index: 1000; }
+      .sidebar-brand { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 4px 10px; margin-bottom: 8px; }
+      .sidebar-brand .school-logo, .sidebar-brand i { margin: 0; width: 40px; height: 40px; font-size: 1.6rem; }
+      .sidebar .nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; scrollbar-width: none; }
+      .sidebar .nav::-webkit-scrollbar { display: none; }
+      .sidebar .nav-link { flex: 0 0 auto; width: auto; white-space: nowrap; min-height: 44px; }
+      .main-col { padding: 16px !important; }
+      .header-banner { padding: 20px; }
+      .nav-num { display: none; }
     }
 
-    /* Header Banner */
+    /* =========================== Header banner =========================== */
     .header-banner {
-      background: linear-gradient(135deg, var(--primary-maroon) 0%, var(--primary-maroon-dark) 100%);
-      color: #ffffff;
-      border-radius: 12px;
-      padding: 24px;
-      margin-bottom: 24px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      position: relative; overflow: hidden; color: #fff;
+      border-radius: 24px; padding: 28px; margin-bottom: 24px;
+      background: linear-gradient(135deg, rgba(155, 44, 59, .78) 0%, rgba(74, 15, 24, .72) 100%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid rgba(255,255,255,.22);
+      box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.35);
+      animation: rise .7s var(--ease-out) both;
     }
+    .header-banner::before { /* เงาสะท้อนครึ่งบนแบบกระจก */
+      content: ""; position: absolute; inset: 0 0 50% 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0));
+    }
+    .header-banner::after { /* แสงกวาด */
+      content: ""; position: absolute; top: -50%; bottom: -50%; left: -40%; width: 30%; pointer-events: none;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent);
+      transform: rotate(12deg); animation: bannerSweep 9s var(--ease-out) infinite;
+    }
+    @keyframes bannerSweep { 0%, 75% { left: -40%; } 100% { left: 140%; } }
+    .header-banner h4 { letter-spacing: -.01em; line-height: 1.35; position: relative; }
+    .header-banner .hb-chip {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
+      background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+    }
+    .header-banner .hb-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #7cf0a8; box-shadow: 0 0 0 3px rgba(124,240,168,.25); animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(124,240,168,0); } }
 
-    /* Cards & Gradients */
+    /* =========================== Cards =========================== */
     .card-section {
-      border: none;
-      border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
-      background-color: #ffffff;
-      overflow: hidden;
-      margin-bottom: 24px;
+      position: relative; overflow: hidden; margin-bottom: 24px;
+      border: none; border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+      backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+      box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.9);
+      transition: transform .35s var(--ease-out), box-shadow .35s var(--ease-out);
+    }
+    .card-section > .card-body, .card-section > .card-header, .card-section > * { position: relative; z-index: 1; }
+    .card-section::after { /* เงาสะท้อนผิวกระจกด้านบน */
+      content: ""; position: absolute; left: 0; right: 0; top: 0; height: 140px; pointer-events: none; z-index: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
     }
 
-    .card-header-gradient {
-      background: linear-gradient(90deg, #611b22 0%, #514b4c 100%);
-      color: #ffffff;
-      font-weight: 600;
-      font-size: 15px;
-      padding: 12px 20px;
-      border: none;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .card-header-custom, .card-header-gradient {
+      position: relative; overflow: hidden;
+      color: #fff; font-weight: 600; font-size: 15px; letter-spacing: .01em;
+      padding: 14px 20px; border: none; display: flex; align-items: center; gap: 10px;
+      background: linear-gradient(120deg, #8e2535 0%, #5c1520 60%, #4b3a3d 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.2);
     }
-
-    .card-header-custom {
-      background-color: var(--card-header-gray);
-      color: #ffffff;
-      font-weight: 600;
-      font-size: 16px;
-      padding: 12px 20px;
-      border: none;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .card-header-custom::before, .card-header-gradient::before {
+      content: ""; position: absolute; inset: 0 0 55% 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0));
+    }
+    .card-header-custom i, .card-header-gradient i {
+      width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); margin: 0 !important;
     }
 
     .section-title-red {
-      color: var(--primary-maroon);
-      font-weight: 600;
-      font-size: 15px;
-      margin-top: 18px;
-      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+      color: var(--primary-maroon); font-weight: 600; font-size: 15px;
+      margin-top: 22px; margin-bottom: 8px; padding-bottom: 6px;
+      border-bottom: 1px solid rgba(122,31,43,.12);
     }
 
-    /* Form Controls */
-    .form-label {
-      font-size: 13px;
-      font-weight: 500;
-      color: #444;
-      margin-bottom: 4px;
-    }
-
+    /* =========================== Forms =========================== */
+    .form-label { font-size: 13px; font-weight: 500; color: var(--ink-700); margin-bottom: 6px; }
     .form-control, .form-select {
-      font-family: 'Prompt', sans-serif;
-      border-radius: 8px;
-      font-size: 14px;
-      border: 1px solid #dcdcdc;
-      padding: 8px 12px;
+      font-family: 'Prompt', sans-serif; font-size: 14px; color: var(--ink-900);
+      border-radius: 12px; padding: 10px 12px; min-height: 44px;
+      background-color: rgba(255,255,255,.72);
+      border: 1px solid rgba(122,31,43,.14);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.04), 0 1px 0 rgba(255,255,255,.8);
+      transition: border-color .2s, box-shadow .2s, background-color .2s;
     }
+    .form-control:hover, .form-select:hover { background-color: rgba(255,255,255,.9); }
+    .form-control:focus, .form-select:focus {
+      background-color: #fff; border-color: var(--maroon-500);
+      box-shadow: 0 0 0 4px rgba(155,44,59,.16), inset 0 1px 2px rgba(0,0,0,.03);
+    }
+    .form-control[readonly] { background-color: rgba(245,240,241,.8); }
+    .form-control.is-locked, .form-select.is-locked, .form-control:disabled, .form-select:disabled {
+      background-color: rgba(246, 236, 238, .9); color: var(--ink-900); opacity: 1; cursor: not-allowed;
+      border-style: dashed; border-color: rgba(122,31,43,.25); box-shadow: none;
+    }
+    .form-select.is-locked { background-image: none; }
+    .field-locked .form-label::after {
+      content: "\f023"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 10px;
+      margin-left: 6px; color: var(--primary-maroon); opacity: .75;
+    }
+    .schedule-combobox-input[readonly] { background-color: rgba(255, 246, 225, .92); border-color: rgba(201,154,62,.55); font-weight: 500; cursor: default; }
+    .lock-banner {
+      display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; padding: 12px 14px;
+      border-radius: 14px; font-size: 13.5px; color: var(--ink-700);
+      background: linear-gradient(135deg, rgba(255, 243, 214, .92), rgba(255, 233, 236, .9));
+      border: 1px solid rgba(201,154,62,.45); box-shadow: var(--shadow-sm);
+      animation: rise .35s var(--ease-out);
+    }
+    .lock-banner > .fa-lock {
+      flex: 0 0 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+      color: #fff; background: linear-gradient(180deg, #c99a3e, #9c7425); box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+    }
+    .input-group .btn { border-radius: 0 12px 12px 0; }
+    .input-group > .form-control { border-radius: 12px 0 0 12px; }
+    .text-muted { color: var(--ink-500) !important; }
 
-    /* Searchable name combobox (พิมพ์ค้นชื่อ) — ใช้กับ "ชื่อผู้สอน" และ "ชื่อครูผู้ร่วมนิเทศ" */
     .combo-wrap { position: relative; }
     .combo-wrap .form-control { padding-right: 34px; }
-    .combo-wrap .combo-icon {
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: #999;
-      pointer-events: none;
-      font-size: 13px;
+    .combo-wrap .combo-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #9a8a8d; pointer-events: none; font-size: 13px; }
+    .combo-panel, .schedule-combobox-list {
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 1050;
+      max-height: 300px; overflow-y: auto; padding: 6px;
+      background: var(--glass-bg-strong);
+      -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255,255,255,.8); border-radius: 14px;
+      box-shadow: var(--shadow-lg);
+      transform-origin: top center; animation: popIn .18s var(--ease-out);
     }
-    .combo-panel {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 100%;
-      margin-top: 4px;
-      background: #fff;
-      border: 1px solid #dcdcdc;
-      border-radius: 8px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.12);
-      max-height: 230px;
-      overflow-y: auto;
-      z-index: 1050;
-    }
-    .combo-item {
-      padding: 10px 12px;
-      min-height: 40px;
-      display: flex;
-      align-items: center;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .combo-item.active, .combo-item:hover {
-      background-color: rgba(97, 27, 34, 0.08);
-    }
-    .combo-empty {
-      padding: 8px 12px;
-      font-size: 13px;
-      color: #999;
-    }
+    @keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+    .combo-item { padding: 10px 12px; min-height: 42px; display: flex; align-items: center; font-size: 14px; cursor: pointer; border-radius: 10px; }
+    .combo-item.active, .combo-item:hover { background-color: rgba(155,44,59,.10); }
+    .combo-empty { padding: 10px 12px; font-size: 13px; color: #8a7a7d; }
 
-    /* Highlight Badges */
-    .badge-box {
-      display: inline-block;
-      padding: 4px 12px;
-      border-radius: 6px;
-      font-weight: 700;
-      font-size: 13px;
-      min-width: 50px;
-      text-align: center;
-    }
-    .badge-box-maroon { background-color: #611b22; color: #fff; }
-
-    /* Quality Level Item Box */
-    .level-box-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background-color: #f8f9fa;
-      border: 1px solid #eee;
-    }
-    .count-badge {
-      display: inline-block;
-      min-width: 45px;
-      text-align: center;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      color: #fff;
-    }
-
-    /* Rating Box */
-    .rating-box {
-      display: inline-flex;
-      border: 1.5px solid #dc3545;
-      border-radius: 6px;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-    /* Visually hidden (NOT display:none) so the radio stays in the tab order and
-       the accessibility tree -- with display:none, keyboard/screen-reader users
-       could not answer any of the 25 evaluation questions at all. */
-    .rating-box input[type="radio"] {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-    .rating-box label {
-      padding: 12px 16px;
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
-      font-size: 14px;
-      font-weight: 600;
-      color: #dc3545;
-      background-color: #fff;
-      border-right: 1px solid #dc3545;
-      cursor: pointer;
-      margin: 0;
-    }
-    .rating-box label:last-child { border-right: none; }
-    .rating-box input[type="radio"]:checked + label {
-      background-color: #dc3545;
-      color: #ffffff;
-    }
-    .rating-box input[type="radio"]:focus-visible + label {
-      outline: 3px solid #0d6efd;
-      outline-offset: -3px;
-    }
-
-    /* Buttons & Pad */
-    .btn-submit-red {
-      background-color: var(--primary-maroon);
-      color: #ffffff;
-      font-weight: 600;
-      font-size: 16px;
-      padding: 10px 32px;
-      border-radius: 8px;
-      border: none;
-      box-shadow: 0 4px 10px rgba(97, 27, 34, 0.3);
-    }
-    .signature-pad {
-      border: 1.5px dashed var(--primary-maroon);
-      border-radius: 8px;
-      background-color: #fafafa;
-      cursor: crosshair;
-      touch-action: none;
-    }
-    .img-preview-box {
-      width: 100%;
-      height: 180px;
-      border: 2px dashed #ccc;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      background-color: #f8f9fa;
-      margin-top: 8px;
-    }
-    .img-preview-box img { width: 100%; height: 100%; object-fit: cover; }
-
-    .school-logo {
-      width: 56px;
-      height: 56px;
-      object-fit: contain;
-      display: block;
-      margin: 0 auto;
-      border-radius: 8px;
-      background-color: transparent;
-    }
-
-    /* Momentary highlight drawing the eye to a field/question that failed validation */
-    .field-highlight {
-      animation: fieldHighlightPulse 2.5s ease;
-      border-radius: 8px;
-    }
-    @keyframes fieldHighlightPulse {
-      0% { box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.6); }
-      70% { box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.6); }
-      100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .field-highlight { animation: none; box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.6); }
-    }
-
-    /* ===== ช่องค้นหา "เลือกรายการนิเทศจากปฏิทิน" (พิมพ์ค้นหาแทนการเลื่อนดูใน dropdown ยาวๆ) ===== */
     .schedule-combobox { position: relative; }
     .schedule-combobox-input-wrap { position: relative; display: flex; align-items: center; }
-    .schedule-combobox-icon {
-      position: absolute;
-      left: 14px;
-      color: #9aa0a6;
-      font-size: 14px;
-      pointer-events: none;
-    }
-    .schedule-combobox-input { padding-left: 38px; padding-right: 38px; }
-    .schedule-combobox-input:focus {
-      border-color: var(--primary-maroon);
-      box-shadow: 0 0 0 0.25rem rgba(97, 27, 34, 0.15);
-    }
+    .schedule-combobox-icon { position: absolute; left: 14px; color: #9a8a8d; font-size: 14px; pointer-events: none; }
+    .schedule-combobox-input { padding-left: 40px; padding-right: 40px; min-height: 50px; font-size: 15px; }
     .schedule-combobox-clear {
-      position: absolute;
-      right: 6px;
-      border: none;
-      background: transparent;
-      color: #9aa0a6;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
+      position: absolute; right: 8px; border: none; background: transparent; color: #9a8a8d;
+      width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .schedule-combobox-clear:hover { background-color: #f1f1f1; color: var(--primary-maroon); }
-    .schedule-combobox-list {
-      position: absolute;
-      top: calc(100% + 4px);
-      left: 0;
-      right: 0;
-      z-index: 1050;
-      max-height: 320px;
-      overflow-y: auto;
-      background: #fff;
-      border: 1px solid #dee2e6;
-      border-radius: 8px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
-      padding: 6px;
-    }
-    .schedule-combobox-item {
-      padding: 9px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 14px;
-      line-height: 1.4;
-    }
-    .schedule-combobox-item:hover,
-    .schedule-combobox-item.active {
-      background-color: rgba(97, 27, 34, 0.08);
-    }
-    .schedule-combobox-item .sch-name { font-weight: 600; color: var(--text-dark); }
-    .schedule-combobox-item .sch-meta { color: #6c757d; font-size: 12.5px; margin-top: 2px; }
-    .schedule-combobox-item mark {
-      background-color: #ffe58f;
-      color: inherit;
-      padding: 0;
-      border-radius: 2px;
-    }
-    .schedule-combobox-empty { padding: 18px 12px; text-align: center; color: #9aa0a6; font-size: 13.5px; }
-    .schedule-combobox-clearall {
-      display: block;
-      width: 100%;
-      text-align: center;
-      padding: 8px 12px;
-      margin-top: 2px;
-      border-top: 1px solid #eee;
-      border-radius: 6px;
-      font-size: 13px;
-      color: #6c757d;
-      cursor: pointer;
-    }
-    .schedule-combobox-clearall:hover { background-color: #f1f1f1; color: var(--primary-maroon); }
+    .schedule-combobox-clear:hover { background-color: rgba(155,44,59,.08); color: var(--primary-maroon); }
+    .schedule-combobox-list { max-height: 340px; }
+    .schedule-combobox-item { padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; line-height: 1.4; transition: background-color .15s; }
+    .schedule-combobox-item:hover, .schedule-combobox-item.active { background-color: rgba(155,44,59,.10); }
+    .schedule-combobox-item .sch-name { font-weight: 600; color: var(--ink-900); }
+    .schedule-combobox-item .sch-meta { color: var(--ink-500); font-size: 12.5px; margin-top: 2px; }
+    .schedule-combobox-item mark { background-color: #ffe08a; color: inherit; padding: 0; border-radius: 3px; }
+    .schedule-combobox-empty { padding: 18px 12px; text-align: center; color: #8a7a7d; font-size: 13.5px; }
+    .schedule-combobox-clearall { display: block; width: 100%; text-align: center; padding: 9px 12px; margin-top: 4px; border-top: 1px solid rgba(0,0,0,.06); border-radius: 10px; font-size: 13px; color: var(--ink-500); cursor: pointer; }
+    .schedule-combobox-clearall:hover { background-color: rgba(155,44,59,.06); color: var(--primary-maroon); }
 
-    /* ===== เครดิตท้ายหน้า ===== */
+    .alert { border-radius: 14px; border: 1px solid rgba(255,255,255,.7); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .alert-secondary { background: rgba(240, 232, 234, .75); color: var(--ink-700); }
+    .alert-warning { background: rgba(255, 243, 205, .8); }
+
+    /* =========================== Rating (คะแนน 5-1) =========================== */
+    .q-row { padding: 12px 10px; border-radius: 12px; transition: background-color .2s; }
+    .q-row:hover { background-color: rgba(255,255,255,.55); }
+    .q-row.answered .q-text { color: var(--ink-700); }
+    .rating-box {
+      display: inline-flex; gap: 6px; flex-shrink: 0; padding: 4px; border-radius: 14px;
+      background: rgba(122,31,43,.06); box-shadow: inset 0 1px 2px rgba(0,0,0,.06);
+    }
+    .rating-box input[type="radio"] {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+      clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .rating-box label {
+      width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 600; color: var(--primary-maroon);
+      background: rgba(255,255,255,.85); border-radius: 10px; cursor: pointer; margin: 0;
+      box-shadow: var(--shadow-sm);
+      transition: transform .18s var(--ease-spring), background .2s, color .2s, box-shadow .2s;
+    }
+    .rating-box label:hover { transform: translateY(-2px); }
+    .rating-box label:active { transform: scale(.94); }
+    .rating-box input[type="radio"]:checked + label {
+      color: #fff;
+      background: linear-gradient(180deg, #b23a4c, #7a1f2b);
+      box-shadow: 0 6px 14px -4px rgba(122,31,43,.6), inset 0 1px 0 rgba(255,255,255,.35);
+      animation: pop .32s var(--ease-spring);
+    }
+    @keyframes pop { 40% { transform: scale(1.14); } }
+    .rating-box input[type="radio"]:focus-visible + label { outline: 3px solid #0d6efd; outline-offset: 2px; }
+
+    .progress-sticky {
+      position: sticky; top: 8px; z-index: 900; margin: -6px 0 14px;
+      display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+      font-size: 13px; color: var(--ink-700); border-radius: 14px;
+    }
+    .progress-sticky .track { flex: 1; height: 8px; border-radius: 999px; background: rgba(122,31,43,.1); overflow: hidden; }
+    .progress-sticky .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #f3a6b2, #b23a4c); transition: width .4s var(--ease-out); }
+
+    /* =========================== Buttons =========================== */
+    .btn { border-radius: 12px; font-weight: 500; transition: transform .15s var(--ease-out), box-shadow .25s, background-color .2s, filter .2s; }
+    .btn:active { transform: scale(.97); }
+    .btn-submit-red, .btn-danger {
+      position: relative; overflow: hidden; isolation: isolate;
+      color: #fff !important; font-weight: 600; border: 1px solid rgba(255,255,255,.18);
+      background: linear-gradient(180deg, #a83243 0%, #7a1f2b 55%, #641824 100%);
+      box-shadow: 0 10px 22px -10px rgba(122,31,43,.75), inset 0 1px 0 rgba(255,255,255,.35);
+    }
+    .btn-submit-red { font-size: 15px; padding: 11px 30px; min-height: 44px; }
+    .btn-submit-red.btn-sm { font-size: 13px; padding: 7px 14px; min-height: 38px; }
+    .btn-submit-red::before, .btn-danger::before { /* เงาสะท้อนครึ่งบน */
+      content: ""; position: absolute; inset: 0 0 50% 0; z-index: -1;
+      background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0));
+    }
+    .btn-submit-red::after, .btn-danger::after { /* แสงวิ่งตอน hover */
+      content: ""; position: absolute; top: 0; bottom: 0; left: -70%; width: 50%; z-index: -1;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent);
+      transform: skewX(-20deg); transition: left .6s var(--ease-out);
+    }
+    .btn-submit-red:hover, .btn-danger:hover { filter: brightness(1.06); box-shadow: 0 14px 28px -10px rgba(122,31,43,.85), inset 0 1px 0 rgba(255,255,255,.4); }
+    .btn-submit-red:hover::after, .btn-danger:hover::after { left: 130%; }
+    .btn-submit-red:disabled { opacity: .7; cursor: progress; }
+    .btn-outline-danger { border-color: rgba(122,31,43,.4); color: var(--primary-maroon); background: rgba(255,255,255,.6); }
+    .btn-outline-danger:hover { background: var(--primary-maroon); border-color: var(--primary-maroon); color: #fff; }
+    .btn-secondary { background: rgba(80,60,64,.85); border-color: transparent; }
+    .ripple { position: absolute; border-radius: 50%; transform: scale(0); background: rgba(255,255,255,.45); pointer-events: none; animation: ripple .6s var(--ease-out); }
+    @keyframes ripple { to { transform: scale(3.2); opacity: 0; } }
+
+    /* =========================== Photo / Signature =========================== */
+    .signature-pad {
+      width: 100%; max-width: 480px; height: 150px; display: block; margin: 0 auto;
+      border: 1.5px dashed rgba(122,31,43,.45); border-radius: 14px; cursor: crosshair; touch-action: none;
+      background:
+        linear-gradient(transparent calc(100% - 38px), rgba(122,31,43,.18) calc(100% - 38px), rgba(122,31,43,.18) calc(100% - 37px), transparent calc(100% - 37px)),
+        rgba(255,255,255,.85);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,.05);
+    }
+    .img-preview-box {
+      width: 100%; height: 190px; margin-top: 10px; overflow: hidden;
+      border: 1.5px dashed rgba(122,31,43,.25); border-radius: 14px;
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px;
+      background: rgba(255,255,255,.5); color: var(--ink-500); font-size: 13px;
+    }
+    .img-preview-box img { width: 100%; height: 100%; object-fit: cover; animation: fadeIn .4s var(--ease-out); }
+
+    /* =========================== Dashboard =========================== */
+    .kpi {
+      position: relative; overflow: hidden; height: 100%; padding: 20px 18px; text-align: left;
+      border-radius: 20px;
+    }
+    .kpi .kpi-ico {
+      width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 18px; margin-bottom: 10px;
+      background: linear-gradient(160deg, #b23a4c, #6b1a26); box-shadow: 0 8px 18px -6px rgba(122,31,43,.6), inset 0 1px 0 rgba(255,255,255,.35);
+    }
+    .kpi h6 { font-size: 13px; color: var(--ink-500); font-weight: 500; }
+    .kpi h2 { font-size: 2rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink-900) !important; }
+    .kpi::after {
+      content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(243,166,178,.45), transparent 70%); pointer-events: none;
+    }
+    .progress { background: rgba(122,31,43,.08); border-radius: 999px; overflow: hidden; }
+    .progress-bar {
+      position: relative; overflow: hidden; border-radius: 999px;
+      background: linear-gradient(90deg, #f3a6b2, #b23a4c 60%, #7a1f2b) !important;
+      transition: width 1.1s var(--ease-out);
+    }
+    .progress-bar::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+      transform: translateX(-100%); animation: barShine 2.8s ease-in-out infinite;
+    }
+    @keyframes barShine { 60%, 100% { transform: translateX(100%); } }
+
+    .badge-box { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+    .badge-box-maroon { color: #fff; background: linear-gradient(180deg, #a83243, #6b1a26); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+    .level-box-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 12px;
+      background: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.8); box-shadow: var(--shadow-sm);
+      transition: transform .2s var(--ease-out);
+    }
+    .level-box-item:hover { transform: translateX(3px); }
+    .count-badge { display: inline-block; min-width: 52px; text-align: center; padding: 3px 10px; border-radius: 999px; font-weight: 700; color: #fff; }
+
+    .table { --bs-table-bg: transparent; }
+    .table > :not(caption) > * > * { padding: .7rem .75rem; border-bottom-color: rgba(122,31,43,.08); }
+    .table thead.table-light th, .table-light {
+      --bs-table-bg: rgba(255,255,255,.6); color: var(--ink-700); font-weight: 600; font-size: 13px;
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    }
+    .table-hover > tbody > tr { transition: background-color .15s; }
+    .table-hover > tbody > tr:hover > * { --bs-table-bg-state: rgba(155,44,59,.06); }
+    .table-bordered > :not(caption) > * > * { border-color: rgba(122,31,43,.1); }
+    .table-wrap { border-radius: 14px; overflow: hidden; background: rgba(255,255,255,.45); box-shadow: var(--shadow-sm); }
+
+    /* =========================== FullCalendar on glass =========================== */
+    #calendar { --fc-border-color: rgba(122,31,43,.10); --fc-today-bg-color: rgba(246,213,142,.28); --fc-page-bg-color: transparent; font-size: 14px; }
+    #calendar .fc-toolbar-title { font-size: 1.2rem; font-weight: 600; color: var(--ink-900); }
+    #calendar .fc-button {
+      border: 1px solid rgba(122,31,43,.18); background: rgba(255,255,255,.75); color: var(--primary-maroon);
+      border-radius: 10px !important; padding: 6px 12px; box-shadow: var(--shadow-sm); text-transform: none;
+    }
+    #calendar .fc-button:hover { background: #fff; color: var(--primary-maroon); }
+    #calendar .fc-button-primary:not(:disabled).fc-button-active,
+    #calendar .fc-button-primary:not(:disabled):active { background: var(--primary-maroon); color: #fff; border-color: var(--primary-maroon); }
+    #calendar .fc-button-group > .fc-button { margin-right: 4px; }
+    #calendar .fc-col-header-cell { background: rgba(255,255,255,.5); font-weight: 600; color: var(--ink-700); padding: 6px 0; }
+    #calendar a { color: var(--ink-700); text-decoration: none; }
+    #calendar .fc-day-other .fc-daygrid-day-number { opacity: .4; }
+    #calendar .fc-day-today .fc-daygrid-day-number {
+      background: var(--primary-maroon); color: #fff; border-radius: 999px; min-width: 26px; text-align: center; margin: 4px;
+    }
+    #calendar .fc-list, #calendar .fc-list-day-cushion { background: rgba(255,255,255,.55); }
+    #calendar .fc-daygrid-day { transition: background-color .2s; }
+    #calendar .fc-daygrid-day:hover { background: rgba(255,255,255,.4); }
+    #calendar .fc-daygrid-event {
+      border: none; border-radius: 8px; padding: 2px 6px; margin-top: 2px; white-space: normal; font-size: 12px;
+      background: linear-gradient(180deg, #a83243, #7a1f2b); color: #fff;
+      box-shadow: 0 4px 10px -4px rgba(122,31,43,.6), inset 0 1px 0 rgba(255,255,255,.3);
+      transition: transform .15s var(--ease-out);
+    }
+    #calendar .fc-daygrid-event:hover { transform: translateY(-1px); }
+    #calendar .fc-daygrid-event .fc-event-main-frame { display: block; }
+    #calendar .fc-daygrid-event .fc-event-time { display: block; font-weight: 700; opacity: .9; }
+    #calendar .fc-daygrid-event .fc-event-time, #calendar .fc-daygrid-event .fc-event-title { color: #fff; }
+    #calendar .fc-daygrid-dot-event .fc-daygrid-event-dot { border-color: #fff; }
+    .cal-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-500); }
+
+    /* =========================== SweetAlert2 glass =========================== */
+    .swal2-popup {
+      font-family: 'Prompt', sans-serif !important; border-radius: 22px !important;
+      background: rgba(255,255,255,.86) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+      box-shadow: var(--shadow-lg) !important; border: 1px solid rgba(255,255,255,.9);
+    }
+    .swal2-container.swal2-backdrop-show { background: rgba(30, 8, 12, .45) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+    .swal2-styled.swal2-confirm { background: linear-gradient(180deg, #a83243, #7a1f2b) !important; border-radius: 12px !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.3) !important; }
+    .swal2-styled.swal2-deny { background: linear-gradient(180deg, #c99a3e, #9c7425) !important; border-radius: 12px !important; }
+    .swal2-styled.swal2-cancel { border-radius: 12px !important; }
+    .swal2-input { border-radius: 12px !important; font-family: 'Prompt', sans-serif; letter-spacing: .3em; text-align: center; }
+
+    /* =========================== Motion: page & reveal =========================== */
+    .tab-content-item:not(.d-none) { animation: tabIn .42s var(--ease-out) both; }
+    @keyframes tabIn { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+    .reveal { opacity: 0; transform: translateY(16px); }
+    .reveal.in { opacity: 1; transform: none; transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+    @keyframes fadeIn { from { opacity: 0; } }
+
+    .field-highlight { animation: fieldHighlightPulse 2.5s ease; border-radius: 12px; }
+    @keyframes fieldHighlightPulse {
+      0%, 70% { box-shadow: 0 0 0 4px rgba(220, 53, 69, .55); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+
+    .term-chip { cursor: pointer; padding: 2px 6px 2px 12px; }
+    .term-select {
+      appearance: none; -webkit-appearance: none; border: none; background: transparent; color: #fff;
+      font-family: 'Prompt', sans-serif; font-size: 12.5px; font-weight: 600; padding: 4px 22px 4px 2px; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='white' stroke-width='1.6' fill='none'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 6px center; min-height: 32px;
+    }
+    .term-select:focus-visible { outline: 2px solid #fff; border-radius: 6px; }
+    .term-select option { color: #1d1013; }
+    .term-badge {
+      display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; vertical-align: middle;
+      background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); color: inherit;
+    }
+    .card-section .term-badge:not(.term-badge-dark) { background: rgba(122,31,43,.08); border-color: rgba(122,31,43,.2); color: var(--primary-maroon); }
+    .card-header-custom .term-badge { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.3); color: #fff; }
+    .lock-chip {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 5px 12px; border-radius: 999px;
+      background: rgba(255,255,255,.12); color: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.18); cursor: pointer;
+      transition: background .2s;
+    }
+    .lock-chip:hover { background: rgba(255,255,255,.2); }
+
     .app-footer-credit {
-      margin-top: 36px;
-      padding: 16px 0 6px;
-      text-align: center;
-      font-size: 12.5px;
-      color: #9aa0a6;
-      border-top: 1px solid #e6e6e6;
+      margin-top: 36px; padding: 18px 0 8px; text-align: center; font-size: 12.5px;
+      color: rgba(255,255,255,.62); border-top: 1px solid rgba(255,255,255,.12);
+    }
+
+    /* หัวข้อบนพื้นหลังเข้ม (นอกการ์ด) ให้อ่านง่าย */
+    .on-dark { color: #fff !important; }
+    .on-dark .text-danger { color: var(--rose-300) !important; }
+
+    /* =========================== Accessibility prefs =========================== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+      .ambient span { animation: none; }
+      .reveal { opacity: 1; transform: none; }
+      .field-highlight { box-shadow: 0 0 0 4px rgba(220, 53, 69, .55); }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .card-section, .glass, .swal2-popup, .combo-panel, .schedule-combobox-list { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+      .sidebar { background: #3a0f17; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .card-section, .glass { background: rgba(255,255,255,.94); }
     }
   </style>
 </head>
 <body>
+<div class="ambient" aria-hidden="true"><span></span><span></span><span></span></div>
+<div id="netBar" aria-hidden="true"></div>
 <h1 class="visually-hidden">ระบบแบบประเมินนิเทศครูเป็นรายบุคคล โรงเรียนพิมานพิทยาสรรค์</h1>
 
 <div class="container-fluid">
   <div class="row">
     <!-- Sidebar -->
     <div class="col-md-3 col-lg-2 sidebar p-3">
+      <div class="sidebar-inner">
       <div class="sidebar-brand">
         <!-- ใส่ลิงก์รูปตราโรงเรียนจริงที่ค่า SCHOOL_LOGO_URL ในสคริปต์ด้านล่าง (อัปโหลดรูปขึ้น Drive
              ตั้งค่าแชร์เป็น "ทุกคนที่มีลิงก์ - ดูได้" แล้วคัดลอกลิงก์มาใส่) ถ้าไม่ตั้งค่า จะแสดงไอคอนแทน -->
         <img id="schoolLogoImg" src="" alt="ตราโรงเรียนพิมานพิทยาสรรค์" class="school-logo d-none"
              onerror="this.classList.add('d-none'); document.getElementById('schoolLogoFallback').classList.remove('d-none');">
         <i id="schoolLogoFallback" aria-hidden="true" class="fa-solid fa-school text-white"></i>
-        <h6 class="fw-bold m-0 mt-1">งานนิเทศการศึกษา</h6>
-        <small class="text-white-50" style="font-size: 11px;">โรงเรียนพิมานพิทยาสรรค์</small>
+        <div>
+          <h6 class="fw-bold m-0 mt-1">งานนิเทศการศึกษา</h6>
+          <small class="text-white-50" style="font-size: 11px;">โรงเรียนพิมานพิทยาสรรค์</small>
+        </div>
       </div>
 
-      <div class="nav nav-pills" id="v-pills-tab" role="tablist">
-        <button class="nav-link active" id="tabBtn1" role="tab" aria-selected="true" aria-controls="tab1" onclick="switchTab('tab1', this)">
-          <i aria-hidden="true" class="fa-solid fa-clipboard-check"></i> 1. ประเมินนิเทศครู (Co-Supervisor)
+      <div class="nav nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+        <button class="nav-link active" id="tabBtn2" role="tab" aria-selected="true" aria-controls="tab2" onclick="switchTab('tab2', this)">
+          <span class="nav-ico"><i aria-hidden="true" class="fa-solid fa-calendar-days"></i></span> ปฏิทินการเปิดชั้นเรียน <span class="nav-num">1</span>
         </button>
-        <button class="nav-link" id="tabBtn2" role="tab" aria-selected="false" aria-controls="tab2" onclick="switchTab('tab2', this)">
-          <i aria-hidden="true" class="fa-solid fa-calendar-days"></i> 2. ปฏิทินการเปิดชั้นเรียน
+        <button class="nav-link" id="tabBtn1" role="tab" aria-selected="false" aria-controls="tab1" onclick="switchTab('tab1', this)">
+          <span class="nav-ico"><i aria-hidden="true" class="fa-solid fa-clipboard-check"></i></span> ประเมินนิเทศครู (Co-Supervisor) <span class="nav-num">2</span>
         </button>
         <button class="nav-link" id="tabBtn3" role="tab" aria-selected="false" aria-controls="tab3" onclick="switchTab('tab3', this)">
-          <i aria-hidden="true" class="fa-solid fa-user-check"></i> 3. ผลประเมินรายบุคคล
+          <span class="nav-ico"><i aria-hidden="true" class="fa-solid fa-user-check"></i></span> ผลประเมินรายบุคคล <span class="nav-num">3</span>
         </button>
         <button class="nav-link" id="tabBtn4" role="tab" aria-selected="false" aria-controls="tab4" onclick="switchTab('tab4', this)">
-          <i aria-hidden="true" class="fa-solid fa-chart-pie"></i> 4. แดชบอร์ดภาพรวม
+          <span class="nav-ico"><i aria-hidden="true" class="fa-solid fa-chart-pie"></i></span> แดชบอร์ดภาพรวม <span class="nav-num">4</span>
         </button>
         <button class="nav-link" id="tabBtn5" role="tab" aria-selected="false" aria-controls="tab5" onclick="switchTab('tab5', this)">
-          <i aria-hidden="true" class="fa-solid fa-file-invoice"></i> 5. รายงานผลงานนิเทศการศึกษา
+          <span class="nav-ico"><i aria-hidden="true" class="fa-solid fa-file-invoice"></i></span> รายงานผลงานนิเทศการศึกษา <span class="nav-num">5</span>
         </button>
+      </div>
       </div>
     </div>
 
     <!-- Main Content Area -->
-    <div class="col-md-9 col-lg-10 p-4">
+    <div class="col-md-9 col-lg-10 p-4 main-col">
       <div class="header-banner">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 position-relative">
+          <label class="hb-chip term-chip" for="termSelect">
+            <span class="dot"></span>
+            <i aria-hidden="true" class="fa-solid fa-calendar-week"></i>
+            <select id="termSelect" class="term-select" aria-label="เลือกภาคเรียน / ปีการศึกษา" onchange="onTermChange(this.value)">
+              <option>กำลังโหลด...</option>
+            </select>
+          </label>
+          <button type="button" id="accessChip" class="lock-chip" onclick="manageAccessCode()" aria-label="จัดการรหัสเข้าใช้งาน">
+            <i aria-hidden="true" class="fa-solid fa-lock"></i> <span id="accessChipText">รหัสเข้าใช้งาน</span>
+          </button>
+        </div>
         <h4 class="fw-bold mb-2"><i aria-hidden="true" class="fa-solid fa-chalkboard-user me-2"></i>ระบบแบบประเมินนิเทศครูเป็นรายบุคคลโดยใช้กระบวนการขับเคลื่อนการจัดกิจกรรมการเรียนรู้ของผู้ร่วมนิเทศ (Co-Supervisor)</h4>
-        <p class="m-0 fs-6 text-white-50">ภาคเรียนที่ 1 ปีการศึกษา 2569 | งานนิเทศการศึกษา โรงเรียนพิมานพิทยาสรรค์ จังหวัดสตูล</p>
+        <p class="m-0 fs-6 text-white-50 position-relative"><span data-term-label>ภาคเรียนปัจจุบัน</span> | งานนิเทศการศึกษา โรงเรียนพิมานพิทยาสรรค์ จังหวัดสตูล</p>
       </div>
 
       <!-- TAB 1: แบบประเมิน -->
-      <div id="tab1" class="tab-content-item" role="tabpanel" aria-labelledby="tabBtn1">
+      <div id="tab1" class="tab-content-item d-none" role="tabpanel" aria-labelledby="tabBtn1">
         <form id="evalForm" onsubmit="event.preventDefault(); submitEvaluationForm();">
           <div class="card card-section">
             <div class="card-header card-header-custom"><i aria-hidden="true" class="fa-solid fa-user-gear"></i> ตอนที่ 1 ข้อมูลครูผู้รับการนิเทศ</div>
@@ -516,7 +671,15 @@
                   </div>
                   <div id="scheduleDropdownList" class="schedule-combobox-list d-none" role="listbox"></div>
                 </div>
-                <small class="text-muted">พิมพ์เพื่อค้นหาชื่อครู/วิชา/ชั้น/ห้อง/คาบ หรือคลิกในช่องเพื่อดูรายการทั้งหมด — ถ้าไม่พบในปฏิทิน กรอกข้อมูลด้านล่างเองได้เลย</small>
+                <small class="text-muted">พิมพ์เพื่อค้นหาชื่อครู/วิชา/ชั้น/ห้อง/คาบ หรือคลิกในช่องเพื่อดูรายการทั้งหมด — เมื่อเลือกแล้ว ข้อมูลตอนที่ 1 จะถูกดึงมาและล็อกไว้ (ถ้าไม่พบในปฏิทิน กรอกข้อมูลด้านล่างเองได้)</small>
+              </div>
+
+              <div id="part1LockBanner" class="lock-banner d-none" role="status">
+                <i aria-hidden="true" class="fa-solid fa-lock"></i>
+                <div>
+                  <strong>ข้อมูลตอนที่ 1 ถูกล็อกตามปฏิทินการเปิดชั้นเรียน</strong> — แก้ไขไม่ได้ เพื่อให้ผู้ร่วมนิเทศทุกคนได้ข้อมูลตรงกัน
+                  หากเลือกรายการผิด กดปุ่ม <i aria-hidden="true" class="fa-solid fa-xmark"></i> ในช่องค้นหาด้านบนเพื่อเลือกใหม่<span id="part1LockMissing"></span>
+                </div>
               </div>
 
               <div class="row g-3">
@@ -554,6 +717,10 @@
                 <div class="col-md-4" id="fieldWrap_room"></div>
                 <div class="col-md-4" id="fieldWrap_period"></div>
                 <div class="col-md-4">
+                  <label class="form-label" for="evalTermDisplay">ภาคเรียน / ปีการศึกษา</label>
+                  <input type="text" id="evalTermDisplay" class="form-control" readonly title="กำหนดจากปฏิทิน หรือคำนวณจากวันที่ประเมิน">
+                </div>
+                <div class="col-md-4">
                   <label class="form-label">เวลา</label>
                   <input type="text" id="teachingTimeDisplay" class="form-control" readonly placeholder="เลือกจากปฏิทินด้านบน">
                 </div>
@@ -566,6 +733,11 @@
           <div class="card card-section">
             <div class="card-header card-header-custom"><i aria-hidden="true" class="fa-solid fa-list-check"></i> ตอนที่ 2 รายการประเมินนิเทศครูเป็นรายบุคคล (25 ข้อ)</div>
             <div class="card-body p-4">
+              <div class="progress-sticky glass" aria-live="polite">
+                <i aria-hidden="true" class="fa-solid fa-list-check" style="color: var(--primary-maroon);"></i>
+                <span>ตอบแล้ว <strong id="answeredCount">0</strong> / 25 ข้อ</span>
+                <div class="track" aria-hidden="true"><div class="fill" id="answeredFill"></div></div>
+              </div>
               <div id="questionsContainer"></div>
             </div>
           </div>
@@ -603,7 +775,7 @@
                       <i aria-hidden="true" class="fa-solid fa-camera me-1"></i> ถ่ายรูป/เลือกรูป
                     </button>
                   </div>
-                  <div class="img-preview-box"><span id="imgPlaceholder1" class="text-muted">ยังไม่ได้เลือกไฟล์</span><img id="imgPreview1" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 1"></div>
+                  <div class="img-preview-box"><span id="imgPlaceholder1" class="text-muted text-center"><i aria-hidden="true" class="fa-regular fa-image d-block fs-3 mb-1 opacity-50"></i>ยังไม่ได้เลือกไฟล์</span><img id="imgPreview1" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 1"></div>
                 </div>
 
                 <div class="col-md-6">
@@ -614,7 +786,7 @@
                       <i aria-hidden="true" class="fa-solid fa-camera me-1"></i> ถ่ายรูป/เลือกรูป
                     </button>
                   </div>
-                  <div class="img-preview-box"><span id="imgPlaceholder2" class="text-muted">ยังไม่ได้เลือกไฟล์</span><img id="imgPreview2" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 2"></div>
+                  <div class="img-preview-box"><span id="imgPlaceholder2" class="text-muted text-center"><i aria-hidden="true" class="fa-regular fa-image d-block fs-3 mb-1 opacity-50"></i>ยังไม่ได้เลือกไฟล์</span><img id="imgPreview2" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 2"></div>
                 </div>
 
                 <div class="col-md-6">
@@ -625,7 +797,7 @@
                       <i aria-hidden="true" class="fa-solid fa-camera me-1"></i> ถ่ายรูป/เลือกรูป
                     </button>
                   </div>
-                  <div class="img-preview-box"><span id="imgPlaceholder3" class="text-muted">ยังไม่ได้เลือกไฟล์</span><img id="imgPreview3" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 3"></div>
+                  <div class="img-preview-box"><span id="imgPlaceholder3" class="text-muted text-center"><i aria-hidden="true" class="fa-regular fa-image d-block fs-3 mb-1 opacity-50"></i>ยังไม่ได้เลือกไฟล์</span><img id="imgPreview3" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 3"></div>
                 </div>
 
                 <div class="col-md-6">
@@ -636,7 +808,7 @@
                       <i aria-hidden="true" class="fa-solid fa-camera me-1"></i> ถ่ายรูป/เลือกรูป
                     </button>
                   </div>
-                  <div class="img-preview-box"><span id="imgPlaceholder4" class="text-muted">ยังไม่ได้เลือกไฟล์</span><img id="imgPreview4" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 4"></div>
+                  <div class="img-preview-box"><span id="imgPlaceholder4" class="text-muted text-center"><i aria-hidden="true" class="fa-regular fa-image d-block fs-3 mb-1 opacity-50"></i>ยังไม่ได้เลือกไฟล์</span><img id="imgPreview4" src="#" class="d-none" alt="ตัวอย่างรูปภาพที่ 4"></div>
                 </div>
               </div>
             </div>
@@ -664,20 +836,20 @@
               </div>
               <div class="text-center">
                 <label class="form-label fw-bold d-block">วาดลายเซ็น โดยนิ้วบนหน้าจอสัมผัส หรือ ใช้เมาส์</label>
-                <canvas id="sigCanvas" width="400" height="130" class="signature-pad"></canvas><br>
-                <button type="button" class="btn btn-sm btn-secondary mt-1" onclick="clearSig()">ล้างลายเซ็น</button>
+                <canvas id="sigCanvas" width="960" height="300" class="signature-pad" aria-label="พื้นที่วาดลายเซ็น"></canvas>
+                <button type="button" class="btn btn-sm btn-secondary mt-1" onclick="clearSig()"><i aria-hidden="true" class="fa-solid fa-eraser me-1"></i>ล้างลายเซ็น</button>
               </div>
             </div>
           </div>
 
           <div class="text-center my-4">
-            <button type="button" class="btn btn-submit-red" onclick="submitEvaluationForm()"><i aria-hidden="true" class="fa-solid fa-paper-plane me-2"></i>บันทึกข้อมูลการประเมิน</button>
+            <button type="button" id="evalSubmitBtn" class="btn btn-submit-red px-5" onclick="submitEvaluationForm()"><i aria-hidden="true" class="fa-solid fa-paper-plane me-2"></i>บันทึกข้อมูลการประเมิน</button>
           </div>
         </form>
       </div>
 
       <!-- TAB 2: ปฏิทิน -->
-      <div id="tab2" class="tab-content-item d-none" role="tabpanel" aria-labelledby="tabBtn2">
+      <div id="tab2" class="tab-content-item" role="tabpanel" aria-labelledby="tabBtn2">
         <div class="row g-4">
           <div class="col-md-4">
             <div class="card card-section">
@@ -773,9 +945,21 @@
                     <label class="form-label">วันที่</label>
                     <input type="date" name="eventDate" class="form-control" required>
                   </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="calSemester">ภาคเรียนที่</label>
+                    <select name="semester" id="calSemester" class="form-select" required>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="calAcademicYear">ปีการศึกษา</label>
+                    <select name="academicYear" id="calAcademicYear" class="form-select" required></select>
+                  </div>
+                  <div class="col-12"><small class="text-muted">ภาคเรียน/ปีการศึกษาเติมให้อัตโนมัติตามวันที่ (แก้ได้หากไม่ตรง)</small></div>
 
                   <div class="col-12 text-center mt-3">
-                    <button type="submit" class="btn btn-submit-red w-100"><i aria-hidden="true" class="fa-solid fa-calendar-check me-2"></i>บันทึก</button>
+                    <button type="submit" id="calSubmitBtn" class="btn btn-submit-red w-100"><i aria-hidden="true" class="fa-solid fa-calendar-check me-2"></i>บันทึก</button>
                   </div>
                 </form>
               </div>
@@ -784,14 +968,15 @@
           <div class="col-md-8">
             <div class="card card-section p-3">
               <div class="d-flex justify-content-between align-items-center mb-2">
-                <h6 class="fw-bold text-danger m-0">
+                <h6 class="fw-bold m-0" style="color: var(--primary-maroon);">
                   <i aria-hidden="true" class="fa-solid fa-calendar-days me-1"></i> ปฏิทินการเปิดชั้นเรียน
                   <span id="calendarEventCount" class="text-muted fw-normal" style="font-size: 12px;"></span>
                 </h6>
-                <button class="btn btn-sm btn-outline-danger" type="button" onclick="if (calendarInstance) calendarInstance.refetchEvents();">
+                <button class="btn btn-sm btn-outline-danger" type="button" onclick="refreshCalendar()">
                   <i aria-hidden="true" class="fa-solid fa-rotate me-1"></i> รีเฟรชปฏิทิน
                 </button>
               </div>
+              <div class="cal-legend mb-2"><span><i aria-hidden="true" class="fa-solid fa-hand-pointer me-1"></i>คลิกรายการในปฏิทิน เพื่อดูรายละเอียด หรือกด "ประเมินรายการนี้" ได้ทันที</span></div>
               <div id="calendar"></div>
             </div>
           </div>
@@ -816,28 +1001,31 @@
       <!-- TAB 4: แดชบอร์ดภาพรวม -->
       <div id="tab4" class="tab-content-item d-none" role="tabpanel" aria-labelledby="tabBtn4">
         <div class="mb-4">
-          <h5 class="fw-bold text-dark mb-1">
-            <i aria-hidden="true" class="fa-solid fa-chart-line text-danger me-2"></i>การประเมินนิเทศครูเป็นรายบุคคลโดยใช้กระบวนการขับเคลื่อนการจัดกิจกรรมการเรียนรู้ของครูผู้ร่วมนิเทศ (Co-Supervisor)
+          <h5 class="fw-bold mb-1 on-dark">
+            <i aria-hidden="true" class="fa-solid fa-chart-line text-danger me-2"></i><span class="term-badge term-badge-dark me-2" data-term-label></span>การประเมินนิเทศครูเป็นรายบุคคลโดยใช้กระบวนการขับเคลื่อนการจัดกิจกรรมการเรียนรู้ของครูผู้ร่วมนิเทศ (Co-Supervisor)
           </h5>
         </div>
 
-        <div class="row g-3 text-center mb-4">
-          <div class="col-md-4">
-            <div class="p-3 bg-white rounded-3 shadow-sm border-start border-danger border-5 h-100">
-              <h6 class="text-muted fw-normal mb-1">จำนวนครูที่ได้รับการนิเทศเปิดชั้นเรียน</h6>
-              <h2 id="kpiTeachers" class="fw-bold text-danger m-0">0 <span class="fs-6 text-muted">คน</span></h2>
+        <div class="row g-3 mb-4">
+          <div class="col-md-4 reveal">
+            <div class="kpi glass">
+              <div class="kpi-ico"><i aria-hidden="true" class="fa-solid fa-users"></i></div>
+              <h6 class="mb-1">จำนวนครูที่ได้รับการนิเทศเปิดชั้นเรียน</h6>
+              <h2 class="fw-bold m-0"><span id="kpiTeachers">0</span> <span class="fs-6 text-muted">คน</span></h2>
             </div>
           </div>
-          <div class="col-md-4">
-            <div class="p-3 bg-white rounded-3 shadow-sm border-start border-secondary border-5 h-100">
-              <h6 class="text-muted fw-normal mb-1">ค่าเฉลี่ยของโรงเรียน</h6>
-              <h2 id="kpiAvg" class="fw-bold text-secondary m-0">0.00 <span class="fs-6 text-muted">/ 125</span></h2>
+          <div class="col-md-4 reveal">
+            <div class="kpi glass">
+              <div class="kpi-ico"><i aria-hidden="true" class="fa-solid fa-star-half-stroke"></i></div>
+              <h6 class="mb-1">ค่าเฉลี่ยของโรงเรียน</h6>
+              <h2 class="fw-bold m-0"><span id="kpiAvg">0.00</span> <span class="fs-6 text-muted">/ 125</span></h2>
             </div>
           </div>
-          <div class="col-md-4">
-            <div class="p-3 bg-white rounded-3 shadow-sm border-start border-dark border-5 h-100">
-              <h6 class="text-muted fw-normal mb-1">คิดเป็นร้อยละโรงเรียน</h6>
-              <h2 id="kpiPercent" class="fw-bold text-dark m-0">0.00%</h2>
+          <div class="col-md-4 reveal">
+            <div class="kpi glass">
+              <div class="kpi-ico"><i aria-hidden="true" class="fa-solid fa-percent"></i></div>
+              <h6 class="mb-1">คิดเป็นร้อยละโรงเรียน</h6>
+              <h2 class="fw-bold m-0"><span id="kpiPercent">0.00</span><span class="fs-5 text-muted">%</span></h2>
             </div>
           </div>
         </div>
@@ -969,15 +1157,15 @@
       <!-- TAB 5: รายงาน -->
       <div id="tab5" class="tab-content-item d-none" role="tabpanel" aria-labelledby="tabBtn5">
         <div class="card card-section">
-          <div class="card-header card-header-custom"><i aria-hidden="true" class="fa-solid fa-file-invoice"></i> รายงานผลงานนิเทศการศึกษา แยกตามกลุ่มสาระฯ</div>
+          <div class="card-header card-header-custom"><i aria-hidden="true" class="fa-solid fa-file-invoice"></i> รายงานผลงานนิเทศการศึกษา แยกตามกลุ่มสาระฯ <span class="term-badge ms-auto" data-term-label></span></div>
           <!-- การ์ดออกรายงานภาพรวมโรงเรียน -->
-        <div class="card mb-4 border-left-danger shadow-sm">
-          <div class="card-body d-flex justify-content-between align-items-center bg-light rounded">
+        <div class="m-3 mb-0 p-3 glass" style="border-radius: 16px;">
+          <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center position-relative" style="z-index:3;">
             <div>
               <h5 class="m-0 font-weight-bold text-dark">
                 <i aria-hidden="true" class="fa-solid fa-building"></i> รายงานสรุปผลการนิเทศภาพรวมโรงเรียน
               </h5>
-              <small class="text-muted">สรุปผลการประเมินครูทุกกลุ่มสาระการเรียนรู้ทั้งโรงเรียน</small>
+              <small class="text-muted">รายงานเชิงวิชาการรูปแบบเดียวกับแบบ 03.1 — ผลรายด้าน รายข้อ รายกลุ่มสาระ (x̄, S.D., ร้อยละ, ระดับคุณภาพ) สรุปผลและข้อเสนอแนะ พร้อมช่องลงนาม</small>
             </div>
             <button class="btn btn-danger px-4" onclick="generateSchoolReport()">
               <i aria-hidden="true" class="fa-solid fa-file-pdf me-1"></i> รายงานสรุปภาพรวมโรงเรียน
@@ -985,7 +1173,7 @@
           </div>
         </div>
           <div class="card-body p-4">
-            <table class="table table-hover align-middle">
+            <table class="table table-hover align-middle table-wrap">
               <thead class="table-light">
                 <tr><th>กลุ่มสาระการเรียนรู้ / หน่วยงาน</th><th class="text-center">การจัดการ</th></tr>
               </thead>
@@ -996,7 +1184,8 @@
       </div>
 
       <footer class="app-footer-credit">
-        ออกแบบและพัฒนาโดยฝ่ายสนับสนุนเทคโนโลยีสารสนเทศและการสื่อสาร ICT Support โรงเรียนพิมานพิทยาสรรค์ สำนักงานเขตพื้นที่การศึกษามัธยมศึกษามสงขลา สตูล
+        <i aria-hidden="true" class="fa-solid fa-shield-halved me-1"></i>
+        ออกแบบและพัฒนาโดยฝ่ายสนับสนุนเทคโนโลยีสารสนเทศและการสื่อสาร ICT Support โรงเรียนพิมานพิทยาสรรค์ สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาสงขลา สตูล
       </footer>
 
     </div>
@@ -1066,7 +1255,7 @@
   // ===== ตั้งค่าการเชื่อมต่อ Google Apps Script Web App =====
   // ใส่ URL ของเว็บแอปที่ deploy แล้ว (Apps Script Editor > Deploy > Manage deployments)
   // ต้องลงท้ายด้วย /exec เท่านั้น (ห้ามใช้ URL แบบ /dev เพราะใช้ได้เฉพาะบัญชีที่ล็อกอินแก้โค้ดอยู่)
-  const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbweFKwj-WIKgn4RFYkc7ymcO608k8dV_xLHothUV5YMpUw26cysO_Df4x1l4_INTZgVgw/exec";
+  const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycby7rOyTgLRyblHCNJuv9aAsNqn72oF1jHwZXWagwbhH2fzQnu27oToHtY6-qqkshnkbEQ/exec";
 
   /**
    * เรียกฟังก์ชันฝั่งเซิร์ฟเวอร์ (Code.gs) ผ่าน API แทน google.script.run
@@ -1078,14 +1267,49 @@
    * เพราะ Apps Script Web App ไม่รองรับการตอบ preflight request เอง ถ้าส่งเป็น application/json
    * จะถูก browser บล็อกตั้งแต่ขั้นตอน preflight ก่อนคำขอจริงจะไปถึงเซิร์ฟเวอร์ด้วยซ้ำ
    */
+  // ===== ความปลอดภัย (รอบ 14): คำสั่งที่ "เขียนข้อมูล" ต้องแนบรหัสเข้าใช้งานของโรงเรียน =====
+  const WRITE_ACTIONS = { saveEvaluation: true, saveCalendarEvent: true };
+  const ACCESS_CODE_KEY = 'cosup_access_code';
+  let pendingRequests = 0;
+
+  function getStoredAccessCode() {
+    try { return localStorage.getItem(ACCESS_CODE_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setStoredAccessCode(code) {
+    try { if (code) localStorage.setItem(ACCESS_CODE_KEY, code); else localStorage.removeItem(ACCESS_CODE_KEY); } catch (e) {}
+    updateAccessChip();
+  }
+  function updateAccessChip() {
+    const t = document.getElementById('accessChipText');
+    const chip = document.getElementById('accessChip');
+    if (!t || !chip) return;
+    const has = !!getStoredAccessCode();
+    t.textContent = has ? 'ยืนยันตัวตนแล้ว' : 'รหัสเข้าใช้งาน';
+    chip.querySelector('i').className = has ? 'fa-solid fa-shield-halved' : 'fa-solid fa-lock';
+  }
+
+  function setNetBusy(delta) {
+    pendingRequests = Math.max(0, pendingRequests + delta);
+    const bar = document.getElementById('netBar');
+    if (bar) bar.classList.toggle('on', pendingRequests > 0);
+  }
+
+  /**
+   * เรียกฟังก์ชันฝั่งเซิร์ฟเวอร์ (Code.gs) ผ่าน API แทน google.script.run — คืนค่าเป็น Promise
+   * หมายเหตุ: จงใจส่ง Content-Type เป็น "text/plain;charset=utf-8" เพื่อเลี่ยง CORS preflight
+   * (Apps Script Web App ไม่รองรับการตอบ preflight)
+   */
   function callServer(action, params) {
     if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.indexOf('XXXX') !== -1) {
       return Promise.reject(new Error('ยังไม่ได้ตั้งค่า GAS_WEB_APP_URL — กรุณาแก้ไขค่านี้ในไฟล์ index.html ให้เป็น URL ของเว็บแอปที่ deploy แล้ว (ลงท้ายด้วย /exec)'));
     }
+    const payload = { action: action, params: params || [] };
+    if (WRITE_ACTIONS[action] || action === 'verifyAccessCode') payload.accessCode = getStoredAccessCode();
+    setNetBusy(1);
     return fetch(GAS_WEB_APP_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: action, params: params || [] })
+      body: JSON.stringify(payload)
     })
       .then(function(res) {
         if (!res.ok) throw new Error('เซิร์ฟเวอร์ตอบกลับผิดพลาด (HTTP ' + res.status + ')');
@@ -1096,7 +1320,80 @@
           throw new Error((json && json.message) || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุจากเซิร์ฟเวอร์');
         }
         return json.data;
+      })
+      .finally(function() { setNetBusy(-1); });
+  }
+
+  /** ขอรหัสเข้าใช้งาน แล้วตรวจกับเซิร์ฟเวอร์ก่อนเก็บไว้ในเครื่อง — resolve(true) เมื่อใช้ได้ */
+  function promptAccessCode(message) {
+    return Swal.fire({
+      title: 'รหัสเข้าใช้งาน',
+      html: '<div style="font-size:14px;">' + escapeHtml(message || 'กรุณากรอกรหัสเข้าใช้งานของโรงเรียน (ขอได้จากงานนิเทศการศึกษา) เพื่อบันทึกข้อมูล') + '</div>',
+      input: 'password',
+      inputAttributes: { autocomplete: 'off', inputmode: 'numeric', maxlength: 32, 'aria-label': 'รหัสเข้าใช้งาน' },
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยัน',
+      cancelButtonText: 'ยกเลิก',
+      showLoaderOnConfirm: true,
+      allowOutsideClick: function() { return !Swal.isLoading(); },
+      preConfirm: function(code) {
+        code = String(code || '').trim();
+        if (!code) { Swal.showValidationMessage('กรุณากรอกรหัส'); return false; }
+        const prev = getStoredAccessCode();
+        setStoredAccessCode(code);
+        return callServer('verifyAccessCode', [])
+          .then(function() { return true; })
+          .catch(function(err) {
+            setStoredAccessCode(prev);
+            Swal.showValidationMessage(String(err.message || err).replace(/^\[AUTH[_A-Z]*\]\s*/, ''));
+            return false;
+          });
+      }
+    }).then(function(r) { return !!(r && r.isConfirmed && r.value); });
+  }
+
+  /** เรียกคำสั่งบันทึกข้อมูล: ถ้าเซิร์ฟเวอร์ตอบว่ารหัสผิด/ยังไม่มีรหัส จะถามรหัสแล้วลองใหม่ให้อัตโนมัติ 1 ครั้ง */
+  function callServerWrite(action, params) {
+    return callServer(action, params).catch(function(err) {
+      const msg = String(err && err.message || '');
+      if (msg.indexOf('[AUTH]') === -1) throw err;
+      setStoredAccessCode('');
+      return promptAccessCode().then(function(ok) {
+        if (!ok) throw new Error('ยกเลิกการบันทึก (ยังไม่ได้ยืนยันรหัสเข้าใช้งาน)');
+        return callServer(action, params);
       });
+    });
+  }
+
+  function manageAccessCode() {
+    if (getStoredAccessCode()) {
+      Swal.fire({
+        title: 'ยืนยันตัวตนแล้ว',
+        text: 'อุปกรณ์นี้จดจำรหัสเข้าใช้งานไว้แล้ว ต้องการออกจากระบบ (ลบรหัสจากเครื่องนี้) หรือไม่?',
+        icon: 'info', showCancelButton: true, confirmButtonText: 'ลบรหัสจากเครื่องนี้', cancelButtonText: 'ปิด'
+      }).then(function(r) { if (r.isConfirmed) setStoredAccessCode(''); });
+    } else {
+      promptAccessCode().then(function(ok) {
+        if (ok) toast('success', 'ยืนยันรหัสเรียบร้อย');
+      });
+    }
+  }
+
+  function toast(icon, title) {
+    Swal.fire({ toast: true, position: 'top-end', icon: icon, title: title, showConfirmButton: false, timer: 2200, timerProgressBar: true });
+  }
+
+  /** ปุ่มกำลังทำงาน: กันกดซ้ำ (ต้นเหตุของข้อมูลซ้ำซ้อน) พร้อมแสดงสถานะ */
+  function setBusy(btn, busy, busyText) {
+    if (!btn) return;
+    if (busy) {
+      btn.dataset.html = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' + (busyText || 'กำลังบันทึก...');
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.html) btn.innerHTML = btn.dataset.html;
+    }
   }
 
   /**
@@ -1219,9 +1516,194 @@
     initCalendar();
     initPositionSelects();
     initTeacherNameCombos();
-    loadFormOptions();
+    initCalendarTermFields();
+    ['evalDay', 'evalMonth', 'evalYear'].forEach(function(id) {
+      document.getElementById(id).addEventListener('change', updateEvalTermDisplay);
+    });
+    loadTermInfo().then(function() { loadFormOptions(true); updateEvalTermDisplay(); });
     setupEvaluatorOrderWatcher();
+    updateAccessChip();
+    setupRipples();
+    setupReveal();
   };
+
+  // ===== รอบ 17: ภาคเรียน / ปีการศึกษา =====
+  // activeTerm = "ปีการศึกษา-ภาค" เช่น "2569-2" หรือ "all" — ใช้กรองรายการนิเทศ การค้นหา แดชบอร์ด และรายงาน
+  // ตัวเลือกจำไว้ในเครื่อง (localStorage) ถ้ายังไม่เคยเลือก ใช้ภาคเรียนปัจจุบันจากเซิร์ฟเวอร์
+  const TERM_STORE_KEY = 'cosup_term';
+  let activeTerm = (function() { try { return localStorage.getItem(TERM_STORE_KEY) || ''; } catch (e) { return ''; } })();
+  let termInfo = null;
+
+  function inferTerm(yBE, month) { // month 1-12
+    yBE = Number(yBE); month = Number(month);
+    if (yBE && yBE < 2400) yBE += 543;
+    if (!yBE || !month) return null;
+    if (month >= 5 && month <= 10) return { semester: 1, academicYear: yBE };
+    if (month >= 11) return { semester: 2, academicYear: yBE };
+    return { semester: 2, academicYear: yBE - 1 };
+  }
+  function inferTermFromISO(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? inferTerm(Number(m[1]), Number(m[2])) : null;
+  }
+  function termKeyOf(t) { return t ? (t.academicYear + '-' + t.semester) : ''; }
+  function termLabelOf(k) {
+    const m = String(k || '').match(/^(\d{4})-([12])$/);
+    return m ? ('ภาคเรียนที่ ' + m[2] + ' ปีการศึกษา ' + m[1]) : 'ทุกภาคเรียน (รวม)';
+  }
+  function clientCurrentTerm() {
+    const d = new Date();
+    return termKeyOf(inferTerm(d.getFullYear(), d.getMonth() + 1));
+  }
+  if (!/^(\d{4}-[12]|all)$/.test(activeTerm)) activeTerm = '';
+
+  function loadTermInfo() {
+    renderTermSelect();
+    return callServer('getTermInfo', [])
+      .then(function(info) {
+        termInfo = info;
+        if (!activeTerm) activeTerm = info.current;
+        renderTermSelect();
+      })
+      .catch(function(err) {
+        console.error('โหลดรายการภาคเรียนไม่สำเร็จ', err);
+        if (!activeTerm) activeTerm = clientCurrentTerm();
+        renderTermSelect();
+      });
+  }
+
+  function renderTermSelect() {
+    const sel = document.getElementById('termSelect');
+    if (!sel) return;
+    const keys = {};
+    ((termInfo && termInfo.terms) || []).forEach(function(t) { keys[t.key] = true; });
+    const cur = (termInfo && termInfo.current) || clientCurrentTerm();
+    keys[cur] = true;
+    if (activeTerm && activeTerm !== 'all') keys[activeTerm] = true;
+    let html = '';
+    Object.keys(keys).sort(function(a, b) { return b.localeCompare(a); }).forEach(function(k) {
+      html += '<option value="' + k + '">' + termLabelOf(k) + (k === cur ? ' (ปัจจุบัน)' : '') + '</option>';
+    });
+    html += '<option value="all">ทุกภาคเรียน (รวม)</option>';
+    sel.innerHTML = html;
+    sel.value = activeTerm || cur;
+    applyTermLabels();
+  }
+
+  function applyTermLabels() {
+    const label = termLabelOf(activeTerm || (termInfo && termInfo.current) || clientCurrentTerm());
+    document.querySelectorAll('[data-term-label]').forEach(function(el) { el.textContent = label; });
+  }
+
+  function onTermChange(k) {
+    activeTerm = k;
+    try { localStorage.setItem(TERM_STORE_KEY, k); } catch (e) {}
+    applyTermLabels();
+    // ล้างผลที่แสดงอยู่ของภาคเรียนเดิม แล้วโหลดใหม่ตามภาคที่เลือก
+    document.getElementById('teacherSearchResults').innerHTML = '';
+    document.getElementById('visitGroupsArea').innerHTML = '';
+    formOptionsLoadedAt = 0;
+    loadFormOptions(true);
+    const dashTab = document.getElementById('tab4');
+    if (dashTab && !dashTab.classList.contains('d-none')) loadDashboardData();
+    if (calendarInstance && k !== 'all') {
+      const m = k.match(/^(\d{4})-([12])$/);
+      const isCurrent = termInfo && k === termInfo.current;
+      if (isCurrent) calendarInstance.today();
+      else if (m) calendarInstance.gotoDate((Number(m[1]) - 543) + (m[2] === '1' ? '-05-16' : '-11-01'));
+    }
+    toast('info', 'แสดงข้อมูล' + termLabelOf(k));
+  }
+
+  /** ภาคเรียนของแบบประเมินที่กำลังกรอก: จากปฏิทิน (ถ้าเลือก) ไม่เช่นนั้นคำนวณจากวันที่ประเมิน */
+  function currentEvalTerm() {
+    if (selectedSchedule && selectedSchedule.semester && selectedSchedule.academicYear) {
+      return { semester: Number(selectedSchedule.semester), academicYear: Number(selectedSchedule.academicYear) };
+    }
+    const m = Number(document.getElementById('evalMonth').value) + 1;
+    const y = Number(document.getElementById('evalYear').value);
+    return inferTerm(y, m);
+  }
+  function updateEvalTermDisplay() {
+    const el = document.getElementById('evalTermDisplay');
+    if (!el) return;
+    const t = currentEvalTerm();
+    el.value = t ? ('ภาคเรียนที่ ' + t.semester + ' / ' + t.academicYear) : '';
+  }
+
+  /** ฟอร์มลงทะเบียนปฏิทิน: เลือกวันที่แล้วเติมภาคเรียน/ปีการศึกษาให้อัตโนมัติ (แก้เองได้) */
+  function initCalendarTermFields() {
+    const form = document.getElementById('calForm');
+    const ySel = document.getElementById('calAcademicYear');
+    if (!form || !ySel) return;
+    const nowBE = new Date().getFullYear() + 543;
+    let html = '';
+    for (let y = nowBE + 1; y >= nowBE - 2; y--) html += '<option value="' + y + '">' + y + '</option>';
+    ySel.innerHTML = html;
+    const setFrom = function(iso) {
+      const t = inferTermFromISO(iso) || inferTerm(new Date().getFullYear(), new Date().getMonth() + 1);
+      if (![].some.call(ySel.options, function(o) { return o.value === String(t.academicYear); })) {
+        ySel.insertAdjacentHTML('beforeend', '<option value="' + t.academicYear + '">' + t.academicYear + '</option>');
+      }
+      ySel.value = String(t.academicYear);
+      document.getElementById('calSemester').value = String(t.semester);
+    };
+    form.eventDate.addEventListener('change', function() { setFrom(form.eventDate.value); });
+    form.addEventListener('reset', function() { setTimeout(function() { setFrom(''); }, 0); });
+    setFrom('');
+  }
+
+  // ===== เอฟเฟกต์: ระลอกคลื่นตอนกดปุ่ม และการ์ดค่อยๆ ลอยขึ้นเมื่อเลื่อนมาถึง =====
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function setupRipples() {
+    if (prefersReducedMotion) return;
+    document.addEventListener('pointerdown', function(e) {
+      const btn = e.target.closest && e.target.closest('.btn-submit-red, .btn-danger, .sidebar .nav-link');
+      if (!btn || btn.disabled) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const r = document.createElement('span');
+      r.className = 'ripple';
+      r.style.width = r.style.height = size + 'px';
+      r.style.left = (e.clientX - rect.left - size / 2) + 'px';
+      r.style.top = (e.clientY - rect.top - size / 2) + 'px';
+      btn.appendChild(r);
+      setTimeout(function() { r.remove(); }, 650);
+    });
+  }
+
+  let revealObserver = null;
+  function setupReveal() {
+    document.querySelectorAll('.card-section').forEach(function(el) { el.classList.add('reveal'); });
+    if (prefersReducedMotion || !('IntersectionObserver' in window)) {
+      document.querySelectorAll('.reveal').forEach(function(el) { el.classList.add('in'); });
+      return;
+    }
+    revealObserver = new IntersectionObserver(function(entries) {
+      entries.forEach(function(en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); revealObserver.unobserve(en.target); }
+      });
+    }, { threshold: 0.06 });
+    document.querySelectorAll('.reveal').forEach(function(el) { revealObserver.observe(el); });
+  }
+
+  /** นับเลขขึ้นแบบนุ่มนวล (KPI) */
+  function animateNumber(el, to, decimals) {
+    if (!el) return;
+    to = Number(to) || 0;
+    const from = Number(el.dataset.val || 0);
+    el.dataset.val = to;
+    if (prefersReducedMotion) { el.textContent = to.toFixed(decimals); return; }
+    const start = performance.now(), dur = 900;
+    function frame(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = (from + (to - from) * eased).toFixed(decimals);
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
 
   function switchTab(tabId, btnEl) {
     document.querySelectorAll('.tab-content-item').forEach(el => el.classList.add('d-none'));
@@ -1241,12 +1723,13 @@
     }
 
     if (tabId === 'tab1') {
-      loadFormOptions(); // รีเฟรชตัวเลือก/รายการปฏิทินให้ทันสมัย (ค่าที่กรอกไว้แล้วจะไม่หาย ดู renderPart1SelectFields)
+      loadFormOptions(); // รีเฟรชเมื่อข้อมูลเก่าเกิน 60 วินาที (ค่าที่กรอกไว้แล้วจะไม่หาย ดู renderPart1SelectFields)
     }
 
     if (tabId === 'tab2' && calendarInstance) {
       setTimeout(() => { calendarInstance.updateSize(); calendarInstance.refetchEvents(); }, 50);
     }
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
 
     if (tabId === 'tab4') {
       setTimeout(() => { loadDashboardData(); }, 100);
@@ -1418,6 +1901,7 @@
 
       if (prevValue) setFieldValue(f.key, prevValue);
     });
+    if (typeof applyPart1Lock === 'function') applyPart1Lock();
   }
 
   function toggleOtherInput(selectId, otherId) {
@@ -1453,26 +1937,40 @@
       sel.value = value;
       other.classList.add('d-none');
     } else {
-      sel.value = '__other__';
-      other.value = value;
-      other.classList.remove('d-none');
+      // ค่าที่ยังไม่มีในรายการ (เช่นดึงมาจากปฏิทิน) — เพิ่มเป็นตัวเลือกจริงแล้วเลือกให้เลย แทนการแสดง
+      // "+ เพิ่มรายการใหม่ / พิมพ์เอง" พร้อมกล่องข้อความซ้อนด้านล่าง
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = value;
+      const otherOpt = sel.querySelector('option[value="__other__"]');
+      sel.insertBefore(opt, otherOpt || null);
+      sel.value = value;
+      other.value = '';
+      other.classList.add('d-none');
     }
   }
 
-  function loadFormOptions() {
+  let formOptionsLoadedAt = 0;
+  let formOptionsInFlight = null;
+  function loadFormOptions(force) {
+    if (!force && formOptionsCache && (Date.now() - formOptionsLoadedAt) < 60000) return Promise.resolve(formOptionsCache);
+    if (formOptionsInFlight) return formOptionsInFlight;
     if (!formOptionsCache) {
       renderPart1SelectFields({}); // แสดงช่อง "พิมพ์เอง" ไปพลางๆ ระหว่างรอโหลดตัวเลือกจากเซิร์ฟเวอร์
     }
-    callServer('getFormOptions', [])
+    formOptionsInFlight = callServer('getFormOptions', [activeTerm])
       .then(function(options) {
         formOptionsCache = options;
+        formOptionsLoadedAt = Date.now();
         renderPart1SelectFields(options);
         populateScheduleSelect(options.schedules || []);
       })
       .catch(function(err) {
         console.error('โหลดตัวเลือกฟอร์มไม่สำเร็จ', err);
         if (!formOptionsCache) renderPart1SelectFields({});
-      });
+      })
+      .finally(function() { formOptionsInFlight = null; });
+    return formOptionsInFlight;
   }
 
   // ===== "เลือกรายการนิเทศจากปฏิทิน" แบบพิมพ์ค้นหา (searchable combobox) =====
@@ -1489,13 +1987,16 @@
 
   function populateScheduleSelect(schedules) {
     scheduleData = schedules || [];
-    // ถ้ารายการที่เคยเลือกไว้หายไปจากชุดข้อมูลใหม่ (เช่นรีเฟรชแล้วปฏิทินถูกแก้ไข) เคลียร์สถานะ "เลือกแล้ว"
-    // ทิ้ง แต่ไม่ไปยุ่งกับข้อมูลที่ดึงมาเติมในฟอร์มไปแล้วก่อนหน้านี้
-    if (scheduleSelectedIdx !== '' && !scheduleData[Number(scheduleSelectedIdx)]) {
-      scheduleSelectedIdx = '';
-      const clearBtn = document.getElementById('scheduleClearBtn');
-      if (clearBtn) clearBtn.classList.add('d-none');
+    // รอบ 15: จำ "รายการที่เลือก" ด้วยเนื้อหา (selectedSchedule) ไม่ใช่ลำดับใน list — เพราะรายการใหม่ในปฏิทิน
+    // ถูกเติมไว้ด้านบนสุด ทำให้ index เดิมชี้ไปผิดรายการได้หลังรีเฟรช
+    if (selectedSchedule) {
+      const idx = scheduleData.findIndex(function(s) { return scheduleKey_(s) === scheduleKey_(selectedSchedule); });
+      scheduleSelectedIdx = idx === -1 ? '' : String(idx);
     }
+  }
+
+  function scheduleKey_(s) {
+    return [s.teacherName, s.date, s.period, s.subject].map(function(v) { return String(v == null ? '' : v).trim(); }).join('||');
   }
 
   function scheduleItemLabel_(s) {
@@ -1579,18 +2080,13 @@
   }
 
   function onScheduleSearchFocus() {
+    if (selectedSchedule) return; // ล็อกอยู่ — ต้องกด ✕ ก่อนจึงเลือกรายการใหม่ได้
     const input = document.getElementById('scheduleSearchInput');
     renderScheduleDropdown_(input ? input.value : '');
   }
 
   function onScheduleSearchInput(value) {
-    // พิมพ์แก้ไขข้อความค้นหาถือว่ากำลังหาใหม่ — ยกเลิกสถานะ "เลือกแล้ว" เดิม (ยังไม่ล้างข้อมูลที่เติม
-    // ไปแล้วในฟอร์ม จนกว่าจะคลิกเลือกรายการใหม่จริงๆ)
-    if (scheduleSelectedIdx !== '') {
-      scheduleSelectedIdx = '';
-      const clearBtn = document.getElementById('scheduleClearBtn');
-      if (clearBtn) clearBtn.classList.add('d-none');
-    }
+    if (selectedSchedule) return;
     renderScheduleDropdown_(value);
   }
 
@@ -1619,27 +2115,101 @@
     }
   }
 
+  // ===== รอบ 15: ล็อกตอนที่ 1 เมื่อดึงข้อมูลจากปฏิทินแล้ว =====
+  // เลือกรายการจากปฏิทินได้อย่างเดียว ช่องที่ได้ค่าจากปฏิทินจะแก้ไม่ได้ทั้งหมด (ผู้ร่วมนิเทศคนที่ 1-5 จึงได้ข้อมูล
+  // ตรงกันเสมอ) ถ้าเลือกผิดให้กด ✕ เพื่อล้างแล้วเลือกใหม่ — ฝั่งเซิร์ฟเวอร์ก็ดึงข้อมูลตอนที่ 1 จากปฏิทินซ้ำอีกชั้น
+  // (saveEvaluation รับ scheduleRef) จึงแก้ผ่านเบราว์เซอร์ไม่ได้
+  // ช่องที่รายการปฏิทินเก่ายังไม่มีข้อมูล (เช่น ตำแหน่ง/รหัสวิชา/หน่วย/แผน ที่ลงทะเบียนก่อนรอบ 7) จะเปิดให้กรอกได้
+  let selectedSchedule = null;
+
   function selectScheduleItem(idx) {
     const s = scheduleData[Number(idx)];
     if (!s) return;
     scheduleSelectedIdx = String(idx);
+    selectedSchedule = Object.assign({}, s);
 
     const input = document.getElementById('scheduleSearchInput');
-    if (input) input.value = scheduleItemLabel_(s);
+    if (input) { input.value = scheduleItemLabel_(s); input.readOnly = true; }
     const clearBtn = document.getElementById('scheduleClearBtn');
     if (clearBtn) clearBtn.classList.remove('d-none');
 
     closeScheduleDropdown();
     applySchedule(idx);
+    applyPart1Lock();
+    updateEvalTermDisplay();
   }
 
-  function clearScheduleSelection() {
+  function clearScheduleSelection(silent) {
+    const hadSelection = !!selectedSchedule;
     scheduleSelectedIdx = '';
+    selectedSchedule = null;
     const input = document.getElementById('scheduleSearchInput');
-    if (input) { input.value = ''; input.focus(); }
+    if (input) { input.readOnly = false; input.value = ''; }
     const clearBtn = document.getElementById('scheduleClearBtn');
     if (clearBtn) clearBtn.classList.add('d-none');
-    renderScheduleDropdown_('');
+    if (hadSelection) clearPart1Values();
+    applyPart1Lock();
+    updateEvalTermDisplay();
+    if (!silent) {
+      if (input) input.focus();
+      renderScheduleDropdown_('');
+    }
+  }
+
+  /** ล้างค่าตอนที่ 1 ที่ดึงมาจากปฏิทิน (กันค่าที่เคยล็อกไว้กลายเป็นแก้ได้แล้วถูกแก้ทีละช่อง) */
+  function clearPart1Values() {
+    PART1_SELECT_FIELDS.forEach(function(f) { setFieldValue(f.key, ''); });
+    const deptSel = document.getElementById('selDepartment');
+    if (deptSel) deptSel.value = '';
+    const evalForm = document.getElementById('evalForm');
+    if (evalForm) { evalForm.unit.value = ''; evalForm.lesson.value = ''; }
+    const t = document.getElementById('teachingTimeDisplay');
+    if (t) t.value = '';
+    initEvalDateSelectors();
+  }
+
+  /** ปิด/เปิดช่องตอนที่ 1 ตามสถานะการเลือกจากปฏิทิน — เรียกซ้ำได้เสมอ (เช่นหลัง renderPart1SelectFields) */
+  function applyPart1Lock() {
+    const s = selectedSchedule;
+    const has = function(v) { return s && String(v == null ? '' : v).trim() !== ''; };
+    const evalForm = document.getElementById('evalForm');
+
+    PART1_SELECT_FIELDS.forEach(function(f) {
+      lockControl(document.getElementById('sel_' + f.key), has(s && s[f.key]));
+      lockControl(document.getElementById('other_' + f.key), has(s && s[f.key]));
+    });
+    lockControl(document.getElementById('selDepartment'), has(s && s.department));
+    ['evalDay', 'evalMonth', 'evalYear'].forEach(function(id) { lockControl(document.getElementById(id), has(s && s.date)); });
+    if (evalForm) {
+      lockControl(evalForm.unit, has(s && s.unit));
+      lockControl(evalForm.lesson, has(s && s.lesson));
+    }
+
+    const banner = document.getElementById('part1LockBanner');
+    if (banner) {
+      banner.classList.toggle('d-none', !s);
+      if (s) {
+        const missing = [];
+        if (!has(s.position)) missing.push('ตำแหน่ง');
+        if (!has(s.code)) missing.push('รหัสวิชา');
+        if (!has(s.unit)) missing.push('หน่วยการเรียนรู้');
+        if (!has(s.lesson)) missing.push('แผนการจัดการเรียนรู้');
+        document.getElementById('part1LockMissing').textContent = missing.length
+          ? ' รายการนี้ในปฏิทินยังไม่มี "' + missing.join(', ') + '" — กรอกเฉพาะช่องเหล่านี้เพิ่มได้'
+          : '';
+      }
+    }
+  }
+
+  function lockControl(el, locked) {
+    if (!el) return;
+    el.disabled = !!locked;
+    el.classList.toggle('is-locked', !!locked);
+    const wrap = el.closest('[id^="fieldWrap_"]') || el.closest('.col-md-4, .col-md-6');
+    if (wrap) {
+      const anyLocked = !!wrap.querySelector('.is-locked');
+      wrap.classList.toggle('field-locked', anyLocked);
+    }
   }
 
   // ปิด dropdown เมื่อคลิกนอกกล่องค้นหา
@@ -1652,6 +2222,8 @@
     const s = scheduleData[Number(idx)];
     if (!s) return;
 
+    // ล้างค่าที่เคยมีก่อน แล้วค่อยเติมจากปฏิทิน (กันค่าจากรายการก่อนหน้าค้างในช่องที่รายการนี้ไม่มีข้อมูล)
+    clearPart1Values();
     setFieldValue('teacherName', s.teacherName);
     setFieldValue('position', s.position);
     setFieldValue('subject', s.subject);
@@ -1769,8 +2341,8 @@
       html += `<div class="section-title-red"><i aria-hidden="true" class="fa-solid ${sec.icon} me-1"></i> ${sec.title}</div>`;
       sec.items.forEach(qText => {
         html += `
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center py-2 border-bottom">
-          <div class="pe-3 mb-2 mb-md-0" style="font-size: 14px;" id="qLabel${qIndex}">${qText}</div>
+        <div class="q-row d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+          <div class="q-text pe-3 mb-2 mb-md-0" style="font-size: 14px;" id="qLabel${qIndex}">${qText}</div>
           <div class="rating-box" role="radiogroup" aria-labelledby="qLabel${qIndex}">
             ${[5, 4, 3, 2, 1].map(score => `
               <input type="radio" id="q${qIndex}_${score}" name="q${qIndex}" value="${score}" required>
@@ -1781,7 +2353,22 @@
         qIndex++;
       });
     });
-    document.getElementById('questionsContainer').innerHTML = html;
+    const container = document.getElementById('questionsContainer');
+    container.innerHTML = html;
+    container.addEventListener('change', function(e) {
+      const row = e.target.closest('.q-row');
+      if (row) row.classList.add('answered');
+      updateAnsweredCount();
+    });
+    updateAnsweredCount();
+  }
+
+  function updateAnsweredCount() {
+    const n = document.querySelectorAll('#questionsContainer input[type="radio"]:checked').length;
+    const c = document.getElementById('answeredCount');
+    const f = document.getElementById('answeredFill');
+    if (c) c.textContent = n;
+    if (f) f.style.width = (n / 25 * 100) + '%';
   }
 
   function previewImage(input, previewId, placeholderId) {
@@ -1802,25 +2389,35 @@
     canvas = document.getElementById('sigCanvas');
     ctx = canvas.getContext('2d');
 
-    // รองรับทั้งเมาส์, มือถือ และ iPad/Stylus
+    // canvas มีความละเอียดภายใน 960x300 แต่แสดงผลตามความกว้างจอ — ต้องแปลงพิกัดตามสัดส่วน
+    // (เดิมกว้าง 400px ตายตัว บนมือถือจอแคบเส้นจะเพี้ยนไม่ตรงนิ้ว)
+    function pt(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (canvas.width / rect.width),
+        y: (e.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
     canvas.addEventListener('pointerdown', (e) => {
       isDrawing = true;
-      const rect = canvas.getBoundingClientRect();
+      canvas.setPointerCapture(e.pointerId);
+      const p = pt(e);
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#111';
       ctx.beginPath();
-      ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+      ctx.moveTo(p.x, p.y);
     });
-
     canvas.addEventListener('pointermove', (e) => {
       if (!isDrawing) return;
-      const rect = canvas.getBoundingClientRect();
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#000';
-      ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+      const p = pt(e);
+      ctx.lineTo(p.x, p.y);
       ctx.stroke();
     });
-
-    canvas.addEventListener('pointerup', () => { isDrawing = false; ctx.beginPath(); });
+    const end = () => { isDrawing = false; ctx.beginPath(); };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
   }
 
   function clearSig() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
@@ -1832,17 +2429,42 @@
     return c.toDataURL() === blank.toDataURL();
   }
 
+  // แคชอีเวนต์ฝั่งเบราว์เซอร์: เปลี่ยนเดือนไปมาไม่ต้องดึงจากเซิร์ฟเวอร์ใหม่ทุกครั้ง (รีเฟรชเมื่อเก่าเกิน 60 วิ
+  // หรือกดปุ่ม "รีเฟรชปฏิทิน" / หลังบันทึก)
+  let calendarCache = { at: 0, data: null, inFlight: null };
+
+  function fetchCalendarEvents(force) {
+    if (!force && calendarCache.data && Date.now() - calendarCache.at < 60000) return Promise.resolve(calendarCache.data);
+    if (calendarCache.inFlight) return calendarCache.inFlight;
+    calendarCache.inFlight = callServer('getCalendarEvents', [])
+      .then(function(events) {
+        calendarCache = { at: Date.now(), data: events || [], inFlight: null };
+        return calendarCache.data;
+      })
+      .catch(function(err) { calendarCache.inFlight = null; throw err; });
+    return calendarCache.inFlight;
+  }
+
+  function refreshCalendar() {
+    calendarCache.at = 0;
+    if (calendarInstance) calendarInstance.refetchEvents();
+  }
+
   function initCalendar() {
     calendarInstance = new FullCalendar.Calendar(document.getElementById('calendar'), {
       initialView: 'dayGridMonth',
       locale: 'th',
       height: 'auto',
+      dayMaxEventRows: 3,
+      eventDisplay: 'block',
+      eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+      headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
+      buttonText: { today: 'วันนี้', month: 'เดือน', list: 'รายการ' },
       events: function(info, successCallback, failureCallback) {
-        callServer('getCalendarEvents', [])
+        fetchCalendarEvents(false)
           .then(function(events) {
-            events = events || [];
             const countEl = document.getElementById('calendarEventCount');
-            if (countEl) countEl.textContent = '(โหลดกิจกรรมได้ ' + events.length + ' รายการ)';
+            if (countEl) countEl.textContent = '(ทั้งหมด ' + events.length + ' รายการ)';
             successCallback(events);
           })
           .catch(function(err) {
@@ -1857,12 +2479,44 @@
         const html = '<div class="text-start" style="font-size:14px;">' +
           '<p class="mb-1"><strong>ผู้สอน:</strong> ' + escapeHtml(p.teacherName || '-') + (p.position ? ' (' + escapeHtml(p.position) + ')' : '') + '</p>' +
           '<p class="mb-1"><strong>วิชา:</strong> ' + escapeHtml(p.subject || '-') + (p.code ? ' (' + escapeHtml(p.code) + ')' : '') + ' ม.' + escapeHtml(p.grade || '-') + '/' + escapeHtml(p.room || '-') + ' คาบ ' + escapeHtml(p.period || '-') + '</p>' +
+          (p.semester ? '<p class="mb-1"><strong>ภาคเรียน:</strong> ' + escapeHtml(p.semester) + ' / ' + escapeHtml(p.academicYear) + '</p>' : '') +
           (p.unit || p.lesson ? '<p class="mb-1"><strong>หน่วย/เรื่อง:</strong> ' + escapeHtml(p.unit || '-') + ' / ' + escapeHtml(p.lesson || '-') + '</p>' : '') +
           '</div>';
-        Swal.fire({ title: info.event.title, html: html, confirmButtonText: 'ปิด' });
+        const isoDate = info.event.startStr ? info.event.startStr.slice(0, 10) : '';
+        Swal.fire({
+          title: escapeHtml(info.event.title), html: html,
+          showDenyButton: true, denyButtonText: '<i class="fa-solid fa-clipboard-check me-1"></i> ประเมินรายการนี้',
+          confirmButtonText: 'ปิด'
+        }).then(function(r) {
+          if (r.isDenied) startEvaluationFromCalendar(p, isoDate);
+        });
       }
     });
     calendarInstance.render();
+  }
+
+  /** จากป๊อปอัปปฏิทิน → ไปแท็บประเมิน และเลือกรายการนิเทศเดียวกันให้อัตโนมัติ */
+  function startEvaluationFromCalendar(p, isoDate) {
+    // รายการอยู่คนละภาคเรียนกับที่เลือกไว้ → สลับภาคเรียนให้ก่อน จึงจะพบรายการในช่องค้นหา
+    const evTerm = (p.semester && p.academicYear) ? (p.academicYear + '-' + p.semester) : termKeyOf(inferTermFromISO(isoDate));
+    if (evTerm && activeTerm !== 'all' && evTerm !== activeTerm) {
+      activeTerm = evTerm;
+      try { localStorage.setItem(TERM_STORE_KEY, evTerm); } catch (e) {}
+      renderTermSelect();
+      formOptionsLoadedAt = 0;
+    }
+    switchTab('tab1', document.getElementById('tabBtn1'));
+    loadFormOptions(true).then(function() {
+      const idx = scheduleData.findIndex(function(s) {
+        return s.teacherName === p.teacherName && s.date === isoDate && String(s.period) === String(p.period) && s.subject === p.subject;
+      });
+      if (idx !== -1) {
+        selectScheduleItem(idx);
+        toast('success', 'ดึงข้อมูลตอนที่ 1 จากปฏิทินแล้ว');
+      } else {
+        toast('info', 'ไม่พบรายการนี้ในตัวเลือก กรุณาเลือกเองในช่องค้นหา');
+      }
+    });
   }
 
   // เลื่อนจอไปยังช่อง/ข้อที่ข้อมูลไม่ครบ พร้อมไฮไลต์กรอบสีแดงชั่วครู่ ผู้ใช้จะได้เห็นทันทีว่า
@@ -1920,6 +2574,8 @@
 
     const evaluatorOrder = form.evaluatorOrder.value;
     const isPrimaryEvaluator = (evaluatorOrder === 'คนที่ 1');
+    const submitBtn = document.getElementById('evalSubmitBtn');
+    if (submitBtn && submitBtn.disabled) return; // กันกดซ้ำ
 
     const data = {
       evalDate: getEvalDateThaiString(),
@@ -1940,7 +2596,14 @@
       evaluatorOrder: evaluatorOrder,
       signature: isCanvasBlank(canvas) ? "" : canvas.toDataURL('image/png'),
       photos: [],
-      teachingTime: document.getElementById('teachingTimeDisplay').value
+      teachingTime: document.getElementById('teachingTimeDisplay').value,
+      semester: (currentEvalTerm() || {}).semester || '',
+      academicYear: (currentEvalTerm() || {}).academicYear || '',
+      // รอบ 15: ให้เซิร์ฟเวอร์ดึงข้อมูลตอนที่ 1 จากปฏิทินเองอีกชั้น (ค่าที่ส่งจากเบราว์เซอร์ใช้แค่ช่องที่ปฏิทินไม่มี)
+      scheduleRef: selectedSchedule ? {
+        teacherName: selectedSchedule.teacherName, date: selectedSchedule.date,
+        period: selectedSchedule.period, subject: selectedSchedule.subject
+      } : null
     };
 
     for (let i = 1; i <= 25; i++) {
@@ -1948,6 +2611,7 @@
       data['q' + i] = checked ? checked.value : 0;
     }
 
+    setBusy(submitBtn, true);
     Swal.fire({ title: 'กำลังบันทึกข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
     if (!isPrimaryEvaluator) {
@@ -1958,30 +2622,78 @@
 
     // อ่านรูปภาพทั้ง 4 ช่องเป็น base64 ก่อนส่ง (ช่องที่ไม่ได้แนบจะข้าม)
     const fileInputs = [1, 2, 3, 4].map(n => document.getElementById('fileInput' + n));
-    const readers = fileInputs.map(input => new Promise(resolve => {
-      if (input.files && input.files[0]) {
-        const r = new FileReader();
-        r.onload = e => resolve(e.target.result);
-        r.readAsDataURL(input.files[0]);
-      } else {
-        resolve(null);
-      }
-    }));
+    // ย่อรูปในเครื่องก่อนส่ง (ด้านยาวสุด 1600px, JPEG) — รูปจากมือถือ 5-12MB เหลือราว 200-400KB
+    // ทำให้อัปโหลดเร็วขึ้นหลายเท่า และไม่ชนเพดานเวลาของ Apps Script
+    const readers = fileInputs.map(input => (input.files && input.files[0]) ? compressImage(input.files[0]) : Promise.resolve(null));
 
     Promise.all(readers).then(function(photoResults) {
       data.photos = photoResults.filter(p => p);
       saveEvaluationToServer(data);
+    }).catch(function(err) {
+      setBusy(submitBtn, false);
+      Swal.fire('อ่านรูปภาพไม่สำเร็จ', (err && err.message) || String(err), 'error');
+    });
+  }
+
+  function compressImage(file, maxDim, quality) {
+    maxDim = maxDim || 1600;
+    quality = quality || 0.82;
+    return new Promise(function(resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function() { reject(new Error('อ่านไฟล์ ' + file.name + ' ไม่ได้')); };
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onerror = function() { reject(new Error('ไฟล์ ' + file.name + ' ไม่ใช่รูปภาพที่รองรับ')); };
+        img.onload = function() {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          const cx = c.getContext('2d');
+          cx.fillStyle = '#fff';
+          cx.fillRect(0, 0, c.width, c.height);
+          cx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
     });
   }
 
   function saveEvaluationToServer(data) {
-    callServer('saveEvaluation', [data])
+    const submitBtn = document.getElementById('evalSubmitBtn');
+    callServerWrite('saveEvaluation', [data])
       .then(function() {
-        Swal.fire('สำเร็จ!', 'บันทึกข้อมูลการประเมินเรียบร้อยแล้ว', 'success').then(() => location.reload());
+        setBusy(submitBtn, false);
+        Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ!', text: 'บันทึกข้อมูลการประเมินเรียบร้อยแล้ว', confirmButtonText: 'ตกลง' })
+          .then(function() { resetEvaluationForm(); });
       })
       .catch(function(error) {
-        Swal.fire('เกิดข้อผิดพลาด', error.message, 'error');
+        setBusy(submitBtn, false);
+        Swal.fire('บันทึกไม่สำเร็จ', String(error.message || error).replace(/\[AUTH[_A-Z]*\]\s*/, ''), 'error');
       });
+  }
+
+  /** ล้างฟอร์มหลังบันทึกสำเร็จ แทน location.reload() เดิม (ไม่ต้องโหลดทั้งหน้า/ไลบรารีใหม่ทั้งหมด) */
+  function resetEvaluationForm() {
+    const form = document.getElementById('evalForm');
+    form.reset();
+    clearSig();
+    [1, 2, 3, 4].forEach(function(n) {
+      const prev = document.getElementById('imgPreview' + n);
+      const ph = document.getElementById('imgPlaceholder' + n);
+      if (prev) { prev.classList.add('d-none'); prev.removeAttribute('src'); }
+      if (ph) ph.classList.remove('d-none');
+    });
+    document.querySelectorAll('.q-row.answered').forEach(function(r) { r.classList.remove('answered'); });
+    updateAnsweredCount();
+    clearScheduleSelection(true);
+    clearPart1Values();
+    updateEvalTermDisplay();
+    updatePhotoSectionVisibility();
+    loadFormOptions(true);
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }
 
   // ===== ตอนที่ 2: บันทึกปฏิทิน =====
@@ -2006,22 +2718,30 @@
       period: form.period.value,
       eventDate: form.eventDate.value,
       eventTimeStart: form.eventTimeStart.value,
-      eventTimeEnd: form.eventTimeEnd.value
+      eventTimeEnd: form.eventTimeEnd.value,
+      semester: form.semester.value,
+      academicYear: form.academicYear.value
     };
 
-    callServer('saveCalendarEvent', [data])
+    const btn = document.getElementById('calSubmitBtn');
+    if (btn && btn.disabled) return;
+    setBusy(btn, true);
+    callServerWrite('saveCalendarEvent', [data])
       .then(function() {
-        Swal.fire('สำเร็จ!', 'บันทึกปฏิทินเรียบร้อยแล้ว', 'success');
+        setBusy(btn, false);
+        Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: 'บันทึกปฏิทินเรียบร้อยแล้ว', timer: 1800, showConfirmButton: false });
         form.reset();
+        formOptionsLoadedAt = 0; // ให้แท็บประเมินดึงรายการใหม่
         if (calendarInstance) {
-          calendarInstance.refetchEvents();
+          refreshCalendar();
           // เด้งไปแสดงเดือนของวันที่เพิ่งบันทึก เผื่อเป็นคนละเดือนกับที่ปฏิทินกำลังแสดงอยู่
           // (สาเหตุที่พบบ่อยที่สุดของ "บันทึกแล้วแต่ไม่เห็นในปฏิทิน" คือหน้าจอยังค้างอยู่เดือนเดิม)
           if (data.eventDate) calendarInstance.gotoDate(data.eventDate);
         }
       })
       .catch(function(error) {
-        Swal.fire('เกิดข้อผิดพลาด', error.message, 'error');
+        setBusy(btn, false);
+        Swal.fire('บันทึกไม่สำเร็จ', String(error.message || error).replace(/\[AUTH[_A-Z]*\]\s*/, ''), 'error');
       });
   }
 
@@ -2029,7 +2749,7 @@
   function searchTeacher() {
     const query = document.getElementById('teacherSearchInput').value;
     document.getElementById('visitGroupsArea').innerHTML = '';
-    callServer('searchTeacherReport', [query])
+    callServer('searchTeacherReport', [query, activeTerm])
       .then(function(results) {
         renderTeacherSearchResults(results || []);
       })
@@ -2038,28 +2758,32 @@
       });
   }
 
+  // รอบ 14: ทุกค่าที่มาจากผู้ใช้ต้องผ่าน escapeHtml() และไม่ฝังชื่อลงใน onclick ตรงๆ อีกต่อไป
+  // (เดิมชื่อครูที่มีโค้ด HTML/JS ปนมา จะถูกรันในเบราว์เซอร์ของทุกคนที่ค้นหา = ช่องโหว่ XSS)
+  let lastSearchResults = [];
   function renderTeacherSearchResults(results) {
     const container = document.getElementById('teacherSearchResults');
+    lastSearchResults = results;
     if (results.length === 0) {
-      container.innerHTML = '<div class="text-muted">ไม่พบข้อมูล</div>';
+      container.innerHTML = '<div class="text-muted p-3 text-center"><i aria-hidden="true" class="fa-solid fa-user-slash d-block fs-3 mb-2 opacity-50"></i>ไม่พบข้อมูล</div>';
       return;
     }
-    let html = '<table class="table table-hover align-middle"><thead class="table-light"><tr><th>ชื่อผู้สอน</th><th>กลุ่มสาระฯ</th><th>รายวิชา</th><th class="text-center">จำนวนครั้งที่ประเมิน</th><th></th></tr></thead><tbody>';
-    results.forEach(r => {
-      html += `<tr>
-        <td>${r.teacherName}</td>
-        <td>${r.department || ''}</td>
-        <td>${r.subject || ''}</td>
-        <td class="text-center">${r.count}</td>
-        <td class="text-center"><button class="btn btn-sm btn-submit-red" onclick="viewTeacherDetail('${String(r.teacherName).replace(/'/g, "\\'")}')">ดูรายละเอียด</button></td>
-      </tr>`;
+    let html = '<div class="table-wrap table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>ชื่อผู้สอน</th><th>กลุ่มสาระฯ</th><th>รายวิชา</th><th class="text-center">จำนวนครั้งที่ประเมิน</th><th></th></tr></thead><tbody>';
+    results.forEach((r, idx) => {
+      html += '<tr>' +
+        '<td class="fw-semibold">' + escapeHtml(r.teacherName) + '</td>' +
+        '<td>' + escapeHtml(r.department || '') + '</td>' +
+        '<td>' + escapeHtml(r.subject || '') + '</td>' +
+        '<td class="text-center"><span class="badge-box badge-box-maroon">' + escapeHtml(r.count) + '</span></td>' +
+        '<td class="text-center"><button class="btn btn-sm btn-submit-red" data-idx="' + idx + '" onclick="viewTeacherDetail(lastSearchResults[this.dataset.idx].teacherName)">ดูรายละเอียด</button></td>' +
+        '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     container.innerHTML = html;
   }
 
   function viewTeacherDetail(teacherName) {
-    callServer('getVisitGroups', [teacherName])
+    callServer('getVisitGroups', [teacherName, activeTerm])
       .then(function(visits) {
         renderVisitGroups(teacherName, visits || []);
       })
@@ -2072,22 +2796,22 @@
     const area = document.getElementById('visitGroupsArea');
     if (!area) return;
     if (visits.length === 0) {
-      area.innerHTML = '<div class="text-muted">ไม่พบรายการนิเทศของ ' + escapeHtml(teacherName) + ' ในระบบ</div>';
+      area.innerHTML = '<div class="text-muted">ไม่พบรายการนิเทศของ ' + escapeHtml(teacherName) + ' ใน' + escapeHtml(termLabelOf(activeTerm)) + '</div>';
       return;
     }
 
     window._visitGroupsCache = visits;
 
-    let html = '<h6 class="fw-bold text-dark mb-1">รายการนิเทศของ ' + escapeHtml(teacherName) + '</h6>';
+    let html = '<h6 class="fw-bold text-dark mb-1">รายการนิเทศของ ' + escapeHtml(teacherName) + ' <span class="term-badge">' + escapeHtml(termLabelOf(activeTerm)) + '</span></h6>';
     html += '<div class="text-muted mb-3" style="font-size:13px;"><i aria-hidden="true" class="fa-solid fa-file-pdf me-1"></i> พิมพ์แบบนิเทศเปิดชั้นเรียน</div>';
-    html += '<table class="table table-bordered align-middle" style="font-size: 13px;"><thead class="table-light"><tr>' +
+    html += '<div class="table-wrap table-responsive"><table class="table align-middle mb-0" style="font-size: 13px;"><thead class="table-light"><tr>' +
       '<th>วันที่</th><th>รายวิชา</th><th>คาบที่</th><th class="text-center">ผู้ร่วมนิเทศประเมินแล้ว</th><th class="text-center">พิมพ์</th></tr></thead><tbody>';
     visits.forEach((v, idx) => {
       html += `<tr>
-        <td>${v.date || ''}</td>
-        <td>${v.subject || ''}</td>
-        <td>${v.period || ''}</td>
-        <td class="text-center">${v.evaluatorCount} / 5 คน</td>
+        <td>${escapeHtml(v.date || '')}${activeTerm === 'all' && v.termLabel ? '<div class="text-muted" style="font-size:11.5px;">' + escapeHtml(v.termLabel) + '</div>' : ''}</td>
+        <td>${escapeHtml(v.subject || '')}</td>
+        <td>${escapeHtml(v.period || '')}</td>
+        <td class="text-center"><span class="badge-box badge-box-maroon">${Number(v.evaluatorCount) || 0} / 5</span></td>
         <td class="text-center">
           <button class="btn btn-sm btn-submit-red" onclick="printClassVisitPDF(${idx})">
             <i aria-hidden="true" class="fa-solid fa-file-pdf me-1"></i> ดาวน์โหลด PDF
@@ -2095,7 +2819,7 @@
         </td>
       </tr>`;
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
     area.innerHTML = html;
   }
 
@@ -2121,7 +2845,7 @@
 
   // ===== ตอนที่ 4: แดชบอร์ด =====
   function loadDashboardData() {
-    callServer('getDashboardData', [])
+    callServer('getDashboardData', [activeTerm])
       .then(function(dashboard) {
         renderDashboard(dashboard);
       })
@@ -2131,9 +2855,9 @@
   }
 
   function renderDashboard(dashboard) {
-    document.getElementById('kpiTeachers').innerHTML = `${dashboard.teacherCount} <span class="fs-6 text-muted">คน</span>`;
-    document.getElementById('kpiAvg').innerHTML = `${dashboard.avgSchool} <span class="fs-6 text-muted">/ 125</span>`;
-    document.getElementById('kpiPercent').innerText = `${dashboard.percentSchool}%`;
+    animateNumber(document.getElementById('kpiTeachers'), dashboard.teacherCount, 0);
+    animateNumber(document.getElementById('kpiAvg'), dashboard.avgSchool, 2);
+    animateNumber(document.getElementById('kpiPercent'), dashboard.percentSchool, 2);
 
     dashboard.aspectPercents.forEach((p, idx) => {
       const i = idx + 1;
@@ -2156,7 +2880,7 @@
     dashboard.deptData.forEach(item => {
       tbodyHtml += `
         <tr>
-          <td class="fw-bold">${item.name}</td>
+          <td class="fw-bold">${escapeHtml(item.name)}</td>
           <td class="text-center">${item.count}</td>
           <td class="text-center fw-bold text-secondary">${Number(item.avg).toFixed(2)}</td>
           <td class="text-center">
@@ -2166,6 +2890,12 @@
       `;
     });
     document.getElementById('dashboardDeptSummary').innerHTML = tbodyHtml;
+
+    if (typeof Chart === 'undefined') { // Chart.js โหลดแบบ defer — รอให้พร้อมก่อน
+      window.addEventListener('load', function() { renderDashboard(dashboard); }, { once: true });
+      return;
+    }
+    Chart.defaults.font.family = "'Prompt', sans-serif";
 
     // 1. วาด Doughnut Chart
     const canvasPie = document.getElementById('qualityPieChart');
@@ -2179,12 +2909,17 @@
           labels: ['ยอดเยี่ยม', 'ดีมาก', 'ดี', 'พอใช้', 'ปรับปรุง'],
           datasets: [{
             data: [lv.l5, lv.l4, lv.l3, lv.l2, lv.l1],
-            backgroundColor: ['#198754', '#0d6efd', '#0dcaf0', '#ffc107', '#dc3545']
+            backgroundColor: ['#198754', '#0d6efd', '#0dcaf0', '#ffc107', '#dc3545'],
+            borderColor: 'rgba(255,255,255,.9)',
+            borderWidth: 3,
+            hoverOffset: 8
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          cutout: '62%',
+          animation: { animateRotate: !prefersReducedMotion, duration: prefersReducedMotion ? 0 : 1100 },
           plugins: { legend: { display: false } }
         }
       });
@@ -2243,8 +2978,8 @@
     ];
     let html = '';
     depts.forEach(d => {
-      html += `<tr><td class="fw-bold">${d}</td><td class="text-center">
-        <button class="btn btn-sm btn-submit-red" onclick="generateDeptReport('${String(d).replace(/'/g, "\\'")}')">
+      html += `<tr><td class="fw-bold">${escapeHtml(d)}</td><td class="text-center">
+        <button class="btn btn-sm btn-submit-red" data-dept="${escapeHtml(d)}" onclick="generateDeptReport(this.dataset.dept)">
           <i aria-hidden="true" class="fa-solid fa-file-pdf me-1"></i> รายงานสรุป
         </button>
       </td></tr>`;
@@ -2260,7 +2995,7 @@
       didOpen: () => { Swal.showLoading(); }
     });
 
-    callServer('generateDepartmentPDFReport', [deptName])
+    callServer('generateDepartmentPDFReport', [deptName, activeTerm])
       .then(function(response) {
         handleReportResponse(response, 'รายงานสรุป_' + deptName + '.pdf');
       })
@@ -2277,7 +3012,7 @@
       didOpen: () => { Swal.showLoading(); }
     });
 
-    callServer('generateSchoolPDFReport', [])
+    callServer('generateSchoolPDFReport', [activeTerm])
       .then(function(response) {
         handleReportResponse(response, 'รายงานภาพรวมโรงเรียน.pdf');
       })
